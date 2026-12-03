@@ -42,3 +42,4 @@ __pycache__/
 
 # The RPC docs site, built by `make rpc-docs` (published by .github/workflows/rpc-docs.yml).
 /rpc-docs/_site/
+/inzyght/
