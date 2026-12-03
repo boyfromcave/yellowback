@@ -169,6 +169,15 @@ ref/inzyght:
   commit: 17f505f273
   what: Inzyght, the Ycash block explorer (C++23, Drogon, PostgreSQL, ZMQ) on insightexplorer ycashd: reference for a vault-upgrade explorer (docs/mapping.md §25)
 
+inzyght:
+  role: fork
+  url: https://github.com/boyfromcave/inzyght.git
+  upstream: https://github.com/miodragpop/inzyght.git
+  branch: upgrade/yugen       # PRIVATE until Inzyght has a licence (lead architect, 2026-12-03); the Yugen-aware explorer (wt/beta6-list.md item 4)
+  base: inzyght-legacy
+  base-commit: 17f505f273    # = ref/inzyght pin
+  what: the Ycash developers' fork of Inzyght: Yugen as a first-class pool (bundles, leaves, deposits, withdrawals), post-quantum and Yugen addresses; built by ycash-infra images/inzyght with INZYGHT_REPO
+
 yolo:
   role: app
   url: https://github.com/boyfromcave/yolo.git
