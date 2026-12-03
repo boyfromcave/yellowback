@@ -428,6 +428,14 @@ in this file and in `docs/mapping.md`. If you re-pin a reference repo, update al
 convert the nested clones to submodules: the read-only `ref/` trees and the independently pushed
 forks depend on each being an ordinary repository.
 
+**CI runs cost money; spend them once.** Pushes run CI only on the integration branches (and tags);
+a PR branch runs through its `pull_request` run, superseded PR runs are cancelled, and docs-only
+changes skip the heavy tiers. Never `workflow_dispatch` a test tier on a branch your change is not
+on (it tests someone else's code and proves nothing about yours), and never dispatch the full or
+nightly tier per PR: batch the merges, then run one full tier on the integration branch. The
+scheduled nightly is `upgrade/yugen`'s; `upgrade/vault` runs weekly, and a tip that already had a
+green run is skipped.
+
 ```bash
 # Search upstream DigiDollar (read-only)
 git -C ref/digibyte grep -n 'OP_DIGIDOLLAR' -- src/
