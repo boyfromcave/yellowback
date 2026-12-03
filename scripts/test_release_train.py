@@ -114,8 +114,6 @@ class Shape(unittest.TestCase):
         self.assertIn("unknown section ycash-dd", self.check(with_dd, name))
         self.assertIn("unknown section kogany", self.check(train_text() + "kogany:\n  commit: %s\n  tag: v1.8.0-ycash.rc1\n" % ("3" * 40)))
         self.assertTrue(any("rpcversion" in p for p in self.check(train_text(rpcversion=13))))
-        train = rt.parse_flat(self.yugen_text(), "x")
-        self.assertTrue(any("not checked online" in p for p in rt.check_online(train, "/nonexistent")))
 
     def test_a_skeleton_passes_its_shape_and_lists_its_placeholders(self):
         text = train_text(version="6.22.0-beta3").replace("  rpcversion: 8", "  rpcversion: placeholder")
@@ -208,6 +206,49 @@ class Online(unittest.TestCase):
         self.assertEqual(mode, "--check-fees")
         self.assertTrue(os.path.isfile(os.path.join(trees["EXTRACT_SPEC_WALLET_DIR"], "docs", "yellowback-rpc-contract.json")))
         self.assertTrue(os.path.isfile(os.path.join(ws, "scripts", "extract_spec.py")))
+
+    def yugen_fixture(self, rpc=13, fork_rev=None):
+        """The Yugen line's extra components: ycash6/kogany on upgrade/yugen, the bundler by YUGEN_URLS."""
+        src = os.path.join(self.tmp, "src")
+        commits = dict(self.commits)
+        for name in ("librustzcash6", "zakura-common-ycash"):
+            if name not in commits:
+                commits[name] = make_repo(os.path.join(src, name), {"README": name + "\n"})
+        cargo = lambda frag, rev: '[patch.crates-io]\nx = { git = "https://github.com/%s.git", rev = "%s" }\n' % (frag, rev)
+        ycash6 = os.path.join(src, "ycash6")
+        git(ycash6, "checkout", "-q", "-b", "upgrade/yugen")
+        for rel, text in {"src/rpc/yellowback.cpp": "static const int YELLOWBACK_RPC_VERSION = %d;\n" % rpc,
+                          "src/rpc/yugen.cpp": "static const int YUGEN_RPC_VERSION = %d;\n" % rpc,
+                          "doc/yellowback-rpc-contract.json": '{"rpcversion": %d}\n' % rpc,
+                          "Cargo.toml": cargo("boyfromcave/librustzcash6", fork_rev or commits["librustzcash6"])}.items():
+            os.makedirs(os.path.dirname(os.path.join(ycash6, rel)) or ycash6, exist_ok=True)
+            with open(os.path.join(ycash6, rel), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        git(ycash6, "add", "-A"); git(ycash6, "commit", "-q", "-m", "yugen")
+        commits["ycash6"] = git(ycash6, "rev-parse", "HEAD")
+        commits["kogany"] = make_repo(os.path.join(src, "kogany"), {
+            "crates/kogany-rpc/src/yugen.rs": "pub const YUGEN_RPC_VERSION: i64 = %d;\n" % rpc,
+            "Cargo.toml": cargo("boyfromcave/zakura-common-ycash", commits["zakura-common-ycash"])}, branch="upgrade/yugen")
+        commits["yugen-bundler"] = make_repo(os.path.join(src, "yugen-bundler"), {"README": "b\n"}, branch="upgrade/yugen")
+        with open(rt.REPOS_FILE, "a", encoding="utf-8") as fh:
+            for name in ("kogany", "zakura-common-ycash"):
+                fh.write("%s:\n  url: file://%s/%s\n  branch: upgrade/vault\n" % (name, src, name))
+        saved = dict(rt.YUGEN_URLS)
+        rt.YUGEN_URLS["yugen-bundler"] = "file://%s/yugen-bundler" % src
+        self.addCleanup(lambda: (rt.YUGEN_URLS.clear(), rt.YUGEN_URLS.update(saved)))
+        text = train_text(version="6.24.0-beta6", commits=commits, rpcversion=13, fast_set_id="none")
+        text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v6.24.0-beta6\n" % commits["ycash-dd"], "")
+        return text + "kogany:\n  commit: %s\n  tag: v1.8.0-ycash.beta6\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
+            commits["kogany"], commits["zakura-common-ycash"], commits["yugen-bundler"])
+
+    def test_the_yugen_line_online(self):
+        self.assertEqual(self.run_check(self.yugen_fixture()), [])
+        self.assertEqual(self.spec_calls, [])   # no spec line for rpcversion 13 yet
+
+    def test_the_yugen_line_online_refuses_a_wrong_rpcversion_and_fork_rev(self):
+        problems = self.run_check(self.yugen_fixture(rpc=12, fork_rev="9" * 40))
+        self.assertTrue(any("YUGEN_RPC_VERSION" in p or "yugen.rs says rpcversion 12" in p for p in problems), problems)
+        self.assertTrue(any("pins librustzcash6" in p for p in problems), problems)
 
     def test_a_commit_off_the_branch_is_refused(self):
         side = os.path.join(self.tmp, "src", "yolo")

@@ -7,7 +7,7 @@
 # commit by ycash-infra yugen-bundler-image.yml). `check --online` is not extended to this line yet.
 release:
   version: 6.24.0-beta6
-  rpcversion: placeholder  # YELLOWBACK_RPC_VERSION on ycash6 upgrade/yugen at the cut: 13 (6.23.0-beta5) unless beta6 adds a field (yugen_checktransfer, ycash6 #173, is a new call)
+  rpcversion: 13           # unchanged from 6.23.0-beta5: ycash6 #173 and kogany #58 add yugen_checktransfer without a bump (a new call, no changed shape); bump on all lines together if the lead rules otherwise
   workspace: placeholder   # the workspace upgrade/vault commit at the cut
 testnet:
   fast-vault-height: 510400  # testnet-yb-fast's UPGRADE_VAULT height, unchanged since beta2
@@ -19,7 +19,7 @@ ycash6:
   commit: placeholder      # upgrade/yugen after #171 #172 #174 #175 (merged) and #173 (bundler-first, open)
   tag: v6.24.0-beta6
 librustzcash6:
-  commit: placeholder      # the rev ycash6's Cargo.toml [patch.crates-io] builds against at ycash6.commit
+  commit: 057511f1d355ba47515672b9ae9625e7a35029f4  # ycash6 upgrade/yugen's Cargo.toml [patch.crates-io] rev; #173 does not move it (check --online compares)
 lightwalletd-dd:
   commit: placeholder      # upgrade/yugen (yugen-hostd); no beta6 change expected
 yecwallet-dd:
@@ -27,19 +27,19 @@ yecwallet-dd:
 yew:
   commit: placeholder      # upgrade/yugen after #70 (yewd submits to a bundler first, open)
 yolo:
-  commit: placeholder      # upgrade/yugen 98bdef9c or later: no beta6 change needed (takes the template's transactions in order; the node picks bundles over leaves, N-D20 and -yugenleafwait)
+  commit: 98bdef9c256211b95f7ac218fd6a707b22ed2188      # upgrade/yugen 98bdef9c or later: no beta6 change needed (takes the template's transactions in order; the node picks bundles over leaves, N-D20 and -yugenleafwait)
 chain-viz:
-  commit: placeholder
+  commit: f24e2d35f94df88717a5869bc9416d89671af8f7  # upgrade/vault (no upgrade/yugen branch)
 x402-ycash:
-  commit: placeholder      # unaffected (not Yugen-aware); the train records what was tested
+  commit: 192d96e815427636376f0f9a8b84610348a3467b      # unaffected (not Yugen-aware); the train records what was tested
 hawkeye:
-  commit: placeholder
+  commit: 7029cbb33f9bac8c811161b38e947ad44e726b17  # upgrade/vault (no upgrade/yugen branch)
 wyec:
-  commit: placeholder      # hawkeye's pin at hawkeye.commit
+  commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5      # hawkeye's pin at hawkeye.commit
 kogany:
   commit: placeholder      # upgrade/yugen after #59 (relay, merged) and #58 (yugen_checktransfer, open)
   tag: v1.8.0-ycash.beta6
 zakura-common-ycash:
-  commit: placeholder      # kogany's [patch.crates-io] rev at kogany.commit
+  commit: f486998d692233011b09b51fc84c07a0ff030879      # kogany's [patch.crates-io] rev at kogany.commit
 yugen-bundler:
   commit: placeholder      # upgrade/yugen after #3 (merged) and #2 (submittransfer in node mode, open); the image's source commit

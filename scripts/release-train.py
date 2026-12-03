@@ -63,12 +63,24 @@ TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
 # The Yugen line (6.23 and later, ycash6 upgrade/yugen; beta6 list): ycash-dd carries no Yugen, so it
 # leaves the train, and kogany (the third node line, released as koganyd), its crate fork and the
 # bundler join it. kogany's tag is v<its own version>-ycash.<the release's stage>, e.g.
-# v1.8.0-ycash.beta6 beside 6.24.0-beta6. `check --online` is not extended to this line yet (its
-# branch is upgrade/yugen, not repos.yaml's); it refuses such a train rather than check it wrongly.
+# v1.8.0-ycash.beta6 beside 6.24.0-beta6. `check --online` takes each component's commit on its
+# upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
 YUGEN_MINOR = 23
 YUGEN_DROPPED = ("ycash-dd",)
 YUGEN_RPC = (12, 13)     # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION), no extract_spec line yet
 YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
+YUGEN_BRANCH = "upgrade/yugen"
+# Not in repos.yaml (a Yugen repository outside the workspace): where check --online finds it.
+YUGEN_URLS = {"yugen-bundler": "https://github.com/boyfromcave/yugen-bundler.git"}
+# The Yugen line's RPC version constants (all equal to release.rpcversion at the cut).
+YUGEN_RPC_SOURCES = {
+    "ycash6": [("src/rpc/yellowback.cpp", r"static const int YELLOWBACK_RPC_VERSION\s*=\s*(\d+)\s*;"),
+               ("src/rpc/yugen.cpp", r"static const int YUGEN_RPC_VERSION\s*=\s*(\d+)\s*;")],
+    "kogany": [("crates/kogany-rpc/src/yugen.rs", r"pub const YUGEN_RPC_VERSION: i64 = (\d+);")],
+}
+# The crate forks pinned by exact rev in a node's Cargo.toml: (node, fork, repository URL fragment).
+YUGEN_CRATE_PINS = [("ycash6", "librustzcash6", "boyfromcave/librustzcash6"),
+                    ("kogany", "zakura-common-ycash", "boyfromcave/zakura-common-ycash")]
 YUGEN_TAGGED = {"kogany": re.compile(r"^v\d+\.\d+\.\d+-ycash\.(?P<stage>(?:rc|beta)[1-9]\d*)$")}
 SECTIONS = {
     "release": ("version", "rpcversion", "workspace"),
@@ -267,16 +279,25 @@ def git(*args, cwd=None, check=True):
 class Remote:
     """One component: its commit graph (tree:0 partial clone of the branch) and lazily read files."""
 
-    def __init__(self, name, url, branch, scratch):
+    def __init__(self, name, url, branch, scratch, extra=()):
         self.name, self.url, self.branch = name, url, branch
         self.dir = os.path.join(scratch, name + ".git")
+        # A Yugen repository may have only the extra branch (yugen-bundler: upgrade/yugen alone).
+        if extra and git("ls-remote", "--exit-code", url, "refs/heads/" + branch, check=False).returncode != 0:
+            self.branch = branch = extra[0]
         git("clone", "-q", "--bare", "--filter=tree:0", "--single-branch", "--branch", branch, url, self.dir)
         # A release branch counts too (one rule with the qualification's proving run): release/*.
         git("fetch", "-q", "--filter=tree:0", "origin", "+refs/heads/release/*:refs/heads/release/*", cwd=self.dir)
+        # Further branches that count (the Yugen line's upgrade/yugen beside repos.yaml's branch).
+        self.extra = []
+        for b in extra:
+            if b != branch and git("ls-remote", "--exit-code", url, "refs/heads/" + b, check=False).returncode == 0:
+                git("fetch", "-q", "--filter=tree:0", "origin", "+refs/heads/%s:refs/heads/%s" % (b, b), cwd=self.dir)
+                self.extra.append(b)
 
     def branches(self):
         out = git("for-each-ref", "--format=%(refname)", "refs/heads/release/", cwd=self.dir).stdout.split()
-        return ["refs/heads/" + self.branch] + sorted(out)
+        return ["refs/heads/" + b for b in self.extra + [self.branch]] + sorted(out)
 
     def on_branch(self, commit):
         """True when COMMIT is on the repository's branch (upgrade/vault) or on one of its release/* branches."""
@@ -331,9 +352,67 @@ def spec_check(workspace_dir, mode, trees):
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
 
+def check_online_yugen(train, scratch, log=print):
+    """The Yugen line: each commit on its repository's upgrade/yugen (where there is one) or repos.yaml's
+    branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
+    ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit. There is no
+    extract_spec.py line for rpcversion 12/13 yet, so the contract and spec copies are not compared."""
+    problems = []
+    manifest = repos()
+    rpc = int(train["release"]["rpcversion"])
+    remotes = {}
+    for name in components(train):
+        entry = manifest.get(name) or {}
+        url = entry.get("url") or YUGEN_URLS.get(name)
+        branch = entry.get("branch") or YUGEN_BRANCH
+        if not url:
+            problems.append("%s: no url in repos.yaml or YUGEN_URLS" % name)
+            continue
+        commit = train[name]["commit"]
+        remote = remotes[name] = Remote(name, url, branch, scratch, extra=(YUGEN_BRANCH,))
+        if not remote.on_branch(commit):
+            problems.append("%s: %s is not on %s or release/*" % (name, commit, " or ".join(remote.extra + [branch])))
+            continue
+        log("ok   %-20s %s on %s or release/*" % (name, commit[:12], " or ".join(remote.extra + [branch])))
+        tag = train[name].get("tag")
+        if tag:
+            tagged = remote.tag_commit(tag)
+            if tagged is None:
+                log("note %-20s %s is not tagged yet (a train is written before its tag)" % (name, tag))
+            elif tagged != commit:
+                problems.append("%s: tag %s names %s, the train says %s" % (name, tag, tagged, commit))
+    if problems:
+        return problems
+    for name, sources in YUGEN_RPC_SOURCES.items():
+        for path, pattern in sources:
+            m = re.search(pattern, remotes[name].show(train[name]["commit"], path) or "")
+            got = int(m.group(1)) if m else None
+            if got != rpc:
+                problems.append("%s: %s says rpcversion %s, the train says %d" % (name, path, got, rpc))
+    got = contract_rpcversion(remotes["ycash6"].show(train["ycash6"]["commit"], CLIENT_CONTRACTS["ycash6"]))
+    if got != rpc:
+        problems.append("ycash6: %s states rpcversion %s, the train says %d" % (CLIENT_CONTRACTS["ycash6"], got, rpc))
+    for node, fork, fragment in YUGEN_CRATE_PINS:
+        text = remotes[node].show(train[node]["commit"], "Cargo.toml") or ""
+        revs = set(re.findall(r'git\s*=\s*"https://github\.com/%s(?:\.git)?"\s*,\s*rev\s*=\s*"([0-9a-f]+)"' % re.escape(fragment), text))
+        if revs != {train[fork]["commit"]}:
+            problems.append("%s: Cargo.toml pins %s at %s, the train says %s" % (node, fork, sorted(revs) or "nothing", train[fork]["commit"]))
+    pinned = wyec_pin(remotes["hawkeye"].show(train["hawkeye"]["commit"], HAWKEYE_WYEC_PIN))
+    if pinned != train["wyec"]["commit"]:
+        problems.append("hawkeye: %s pins wyec %s, the train says %s" % (HAWKEYE_WYEC_PIN, pinned, train["wyec"]["commit"]))
+    if problems:
+        return problems
+    ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch)
+    if not ws.on_branch(train["release"]["workspace"]):
+        return ["workspace: %s is not on upgrade/vault" % train["release"]["workspace"]]
+    log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin; "
+        "no spec line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
+    return problems
+
+
 def check_online(train, scratch, log=print):
     if yugen_line(train):
-        return ["the Yugen line (6.23 and later) is not checked online yet: its branch is upgrade/yugen"]
+        return check_online_yugen(train, scratch, log)
     problems = []
     manifest = repos()
     rpc = int(train["release"]["rpcversion"])

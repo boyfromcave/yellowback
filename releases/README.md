@@ -56,7 +56,7 @@ Every component is required. **The Yugen line** (release 6.23 and later, ycash6 
 `releases/v6.24.0-beta6.yaml`) names a different set: `ycash-dd` leaves it (it carries no Yugen) and
 `kogany` (with `tag: v<its version>-ycash.<the release's stage>`, e.g. `v1.8.0-ycash.beta6`),
 `zakura-common-ycash` and `yugen-bundler` (the bundler image's source commit) join it; `rpcversion`
-is 12 or 13. `check --online` does not cover this line yet (its branch is `upgrade/yugen`) and says so.
+is 12 or 13. `check --online` takes each commit on its repository's `upgrade/yugen` (or `repos.yaml`'s branch where it has none; yugen-bundler, outside `repos.yaml`, by its URL), checks the ycash6 and kogany tags, the RPC version constants of both nodes and ycash6's contract copy, the crate-fork revs pinned in their `Cargo.toml`, and hawkeye's wyec pin; there is no spec line for 12 or 13 yet, so the contract and spec copies are not compared.
 
 A train may be written ahead as a **skeleton**: any value but
 `release.version` and the tags may be the literal `placeholder` (`releases/v6.22.0-beta3.yaml` is
