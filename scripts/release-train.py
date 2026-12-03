@@ -60,6 +60,28 @@ WORKSPACE_URL = os.environ.get("RELEASE_TRAIN_WORKSPACE_URL") or "https://github
 COMPONENTS = ("ycash6", "ycash-dd", "librustzcash6", "lightwalletd-dd", "yecwallet-dd", "yew", "yolo",
               "chain-viz", "x402-ycash", "hawkeye", "wyec")
 TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
+# The Yugen line (6.23 and later, ycash6 upgrade/yugen; beta6 list): ycash-dd carries no Yugen, so it
+# leaves the train, and kogany (the third node line, released as koganyd), its crate fork and the
+# bundler join it. kogany's tag is v<its own version>-ycash.<the release's stage>, e.g.
+# v1.8.0-ycash.beta6 beside 6.24.0-beta6. `check --online` takes each component's commit on its
+# upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
+YUGEN_MINOR = 23
+YUGEN_DROPPED = ("ycash-dd",)
+YUGEN_RPC = (12, 13)     # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION), no extract_spec line yet
+YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
+YUGEN_BRANCH = "upgrade/yugen"
+# Not in repos.yaml (a Yugen repository outside the workspace): where check --online finds it.
+YUGEN_URLS = {"yugen-bundler": "https://github.com/boyfromcave/yugen-bundler.git"}
+# The Yugen line's RPC version constants (all equal to release.rpcversion at the cut).
+YUGEN_RPC_SOURCES = {
+    "ycash6": [("src/rpc/yellowback.cpp", r"static const int YELLOWBACK_RPC_VERSION\s*=\s*(\d+)\s*;"),
+               ("src/rpc/yugen.cpp", r"static const int YUGEN_RPC_VERSION\s*=\s*(\d+)\s*;")],
+    "kogany": [("crates/kogany-rpc/src/yugen.rs", r"pub const YUGEN_RPC_VERSION: i64 = (\d+);")],
+}
+# The crate forks pinned by exact rev in a node's Cargo.toml: (node, fork, repository URL fragment).
+YUGEN_CRATE_PINS = [("ycash6", "librustzcash6", "boyfromcave/librustzcash6"),
+                    ("kogany", "zakura-common-ycash", "boyfromcave/zakura-common-ycash")]
+YUGEN_TAGGED = {"kogany": re.compile(r"^v\d+\.\d+\.\d+-ycash\.(?P<stage>(?:rc|beta)[1-9]\d*)$")}
 SECTIONS = {
     "release": ("version", "rpcversion", "workspace"),
     "testnet": ("fast-vault-height", "fast-set-id", "slow-vault-height", "slow-set-id", "bundle-height"),
@@ -84,15 +106,32 @@ HAWKEYE_WYEC_PIN = "eth/tools/fetch-wyec.sh"
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-VERSION = re.compile(r"^6\.22\.\d+(?:-(?:rc|beta)[1-9]\d*)?$")
+VERSION = re.compile(r"^6\.(?P<minor>2[2-9])\.\d+(?:-(?:rc|beta)[1-9]\d*)?$")
 HEIGHT = re.compile(r"^[1-9]\d{0,8}$")
 # A value not known yet in a skeleton train (see the module doc); never allowed in these fields.
 PLACEHOLDER = "placeholder"
-NEVER_PLACEHOLDER = {("release", "version")} | {(name, "tag") for name in TAGGED}
+NEVER_PLACEHOLDER = {("release", "version")} | {(name, "tag") for name in list(TAGGED) + list(YUGEN_TAGGED)}
 
 
 class TrainError(Exception):
     pass
+
+
+def yugen_line(train):
+    """True for a train of the Yugen line (release.version 6.23 or later)."""
+    m = VERSION.match((train.get("release") or {}).get("version") or "")
+    return bool(m) and int(m.group("minor")) >= YUGEN_MINOR
+
+
+def components(train):
+    """The components the train must name: the vault line's, or the Yugen line's."""
+    if not yugen_line(train):
+        return COMPONENTS
+    return tuple(n for n in COMPONENTS if n not in YUGEN_DROPPED) + YUGEN_COMPONENTS
+
+
+def tagged(train):
+    return {n: p for n, p in TAGGED.items() if n in components(train)}
 
 
 def parse_flat(text, where):
@@ -151,31 +190,33 @@ def validate(train, filename=None):
                 problems.append("missing %s.%s" % (section, key))
         for key in sorted(set(got) - set(keys)):
             problems.append("unknown field %s.%s" % (section, key))
-    for name in COMPONENTS:
+    comps = components(train)
+    for name in comps:
         got = train.get(name)
         if got is None:
             problems.append("missing component %s" % name)
             continue
-        want = {"commit", "tag"} if name in TAGGED else {"commit"}
+        want = {"commit", "tag"} if name in TAGGED or name in YUGEN_TAGGED else {"commit"}
         for key in sorted(want - set(got)):
             problems.append("missing %s.%s" % (name, key))
         for key in sorted(set(got) - want):
             problems.append("unknown field %s.%s" % (name, key))
         if got.get("commit") is not None and not HEX40.match(got["commit"]):
             problems.append("%s.commit is not a full 40-hex commit: %r" % (name, got["commit"]))
-    for section in sorted(set(train) - set(SECTIONS) - set(COMPONENTS)):
+    for section in sorted(set(train) - set(SECTIONS) - set(comps)):
         problems.append("unknown section %s" % section)
     if problems:
         return problems
     rel, net = train["release"], train["testnet"]
     version = rel["version"]
     if version is None or not VERSION.match(version):
-        problems.append("release.version %r is not a 6.22.x release version" % version)
+        problems.append("release.version %r is not a 6.22.x (or, the Yugen line, 6.23.x or later) release version" % version)
     if version is None:
         return problems
+    rpcs = sorted(SPEC_MODE) + list(YUGEN_RPC) if yugen_line(train) else sorted(SPEC_MODE)
     if rel["rpcversion"] is not None and (not re.match(r"^[1-9]\d*$", rel["rpcversion"])
-                                          or int(rel["rpcversion"]) not in SPEC_MODE):
-        problems.append("release.rpcversion %r is not one of %s" % (rel["rpcversion"], sorted(SPEC_MODE)))
+                                          or int(rel["rpcversion"]) not in rpcs):
+        problems.append("release.rpcversion %r is not one of %s" % (rel["rpcversion"], rpcs))
     if rel["workspace"] is not None and not HEX40.match(rel["workspace"]):
         problems.append("release.workspace is not a full 40-hex commit: %r" % rel["workspace"])
     for key in ("fast-vault-height", "slow-vault-height", "bundle-height"):
@@ -194,9 +235,15 @@ def validate(train, filename=None):
         problems.append("an %s names testnet-yb-fast's vault height and set id" % stage)
     if stage == "final" and "none" in (net["slow-vault-height"], net["slow-set-id"]):
         problems.append("a final release names testnet-yb-slow's vault height and set id")
-    for name, pattern in TAGGED.items():
+    for name, pattern in tagged(train).items():
         if train[name]["tag"] != pattern.format(version=version):
             problems.append("%s.tag must be %s" % (name, pattern.format(version=version)))
+    for name, pattern in YUGEN_TAGGED.items():
+        if name in comps:
+            m = pattern.match(train[name]["tag"] or "")
+            want = version.split("-", 1)[1] if "-" in version else None
+            if not m or (want is not None and m.group("stage") != want) or (want is None):
+                problems.append("%s.tag must be v<version>-ycash.%s" % (name, want or "<stage>"))
     if filename is not None and os.path.basename(filename) != "v%s.yaml" % version:
         problems.append("the file of release %s is releases/v%s.yaml" % (version, version))
     return problems
@@ -213,7 +260,7 @@ def load(path):
 
 def pins(train):
     lines = []
-    for section in list(SECTIONS) + list(COMPONENTS):
+    for section in list(SECTIONS) + list(components(train)):
         for key, value in train[section].items():
             lines.append("TRAIN_%s_%s=%s" % (section.upper().replace("-", "_"), key.upper().replace("-", "_"), value))
     return lines
@@ -232,16 +279,25 @@ def git(*args, cwd=None, check=True):
 class Remote:
     """One component: its commit graph (tree:0 partial clone of the branch) and lazily read files."""
 
-    def __init__(self, name, url, branch, scratch):
+    def __init__(self, name, url, branch, scratch, extra=()):
         self.name, self.url, self.branch = name, url, branch
         self.dir = os.path.join(scratch, name + ".git")
+        # A Yugen repository may have only the extra branch (yugen-bundler: upgrade/yugen alone).
+        if extra and git("ls-remote", "--exit-code", url, "refs/heads/" + branch, check=False).returncode != 0:
+            self.branch = branch = extra[0]
         git("clone", "-q", "--bare", "--filter=tree:0", "--single-branch", "--branch", branch, url, self.dir)
         # A release branch counts too (one rule with the qualification's proving run): release/*.
         git("fetch", "-q", "--filter=tree:0", "origin", "+refs/heads/release/*:refs/heads/release/*", cwd=self.dir)
+        # Further branches that count (the Yugen line's upgrade/yugen beside repos.yaml's branch).
+        self.extra = []
+        for b in extra:
+            if b != branch and git("ls-remote", "--exit-code", url, "refs/heads/" + b, check=False).returncode == 0:
+                git("fetch", "-q", "--filter=tree:0", "origin", "+refs/heads/%s:refs/heads/%s" % (b, b), cwd=self.dir)
+                self.extra.append(b)
 
     def branches(self):
         out = git("for-each-ref", "--format=%(refname)", "refs/heads/release/", cwd=self.dir).stdout.split()
-        return ["refs/heads/" + self.branch] + sorted(out)
+        return ["refs/heads/" + b for b in self.extra + [self.branch]] + sorted(out)
 
     def on_branch(self, commit):
         """True when COMMIT is on the repository's branch (upgrade/vault) or on one of its release/* branches."""
@@ -296,7 +352,67 @@ def spec_check(workspace_dir, mode, trees):
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
 
+def check_online_yugen(train, scratch, log=print):
+    """The Yugen line: each commit on its repository's upgrade/yugen (where there is one) or repos.yaml's
+    branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
+    ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit. There is no
+    extract_spec.py line for rpcversion 12/13 yet, so the contract and spec copies are not compared."""
+    problems = []
+    manifest = repos()
+    rpc = int(train["release"]["rpcversion"])
+    remotes = {}
+    for name in components(train):
+        entry = manifest.get(name) or {}
+        url = entry.get("url") or YUGEN_URLS.get(name)
+        branch = entry.get("branch") or YUGEN_BRANCH
+        if not url:
+            problems.append("%s: no url in repos.yaml or YUGEN_URLS" % name)
+            continue
+        commit = train[name]["commit"]
+        remote = remotes[name] = Remote(name, url, branch, scratch, extra=(YUGEN_BRANCH,))
+        if not remote.on_branch(commit):
+            problems.append("%s: %s is not on %s or release/*" % (name, commit, " or ".join(remote.extra + [branch])))
+            continue
+        log("ok   %-20s %s on %s or release/*" % (name, commit[:12], " or ".join(remote.extra + [branch])))
+        tag = train[name].get("tag")
+        if tag:
+            tagged = remote.tag_commit(tag)
+            if tagged is None:
+                log("note %-20s %s is not tagged yet (a train is written before its tag)" % (name, tag))
+            elif tagged != commit:
+                problems.append("%s: tag %s names %s, the train says %s" % (name, tag, tagged, commit))
+    if problems:
+        return problems
+    for name, sources in YUGEN_RPC_SOURCES.items():
+        for path, pattern in sources:
+            m = re.search(pattern, remotes[name].show(train[name]["commit"], path) or "")
+            got = int(m.group(1)) if m else None
+            if got != rpc:
+                problems.append("%s: %s says rpcversion %s, the train says %d" % (name, path, got, rpc))
+    got = contract_rpcversion(remotes["ycash6"].show(train["ycash6"]["commit"], CLIENT_CONTRACTS["ycash6"]))
+    if got != rpc:
+        problems.append("ycash6: %s states rpcversion %s, the train says %d" % (CLIENT_CONTRACTS["ycash6"], got, rpc))
+    for node, fork, fragment in YUGEN_CRATE_PINS:
+        text = remotes[node].show(train[node]["commit"], "Cargo.toml") or ""
+        revs = set(re.findall(r'git\s*=\s*"https://github\.com/%s(?:\.git)?"\s*,\s*rev\s*=\s*"([0-9a-f]+)"' % re.escape(fragment), text))
+        if revs != {train[fork]["commit"]}:
+            problems.append("%s: Cargo.toml pins %s at %s, the train says %s" % (node, fork, sorted(revs) or "nothing", train[fork]["commit"]))
+    pinned = wyec_pin(remotes["hawkeye"].show(train["hawkeye"]["commit"], HAWKEYE_WYEC_PIN))
+    if pinned != train["wyec"]["commit"]:
+        problems.append("hawkeye: %s pins wyec %s, the train says %s" % (HAWKEYE_WYEC_PIN, pinned, train["wyec"]["commit"]))
+    if problems:
+        return problems
+    ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch)
+    if not ws.on_branch(train["release"]["workspace"]):
+        return ["workspace: %s is not on upgrade/vault" % train["release"]["workspace"]]
+    log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin; "
+        "no spec line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
+    return problems
+
+
 def check_online(train, scratch, log=print):
+    if yugen_line(train):
+        return check_online_yugen(train, scratch, log)
     problems = []
     manifest = repos()
     rpc = int(train["release"]["rpcversion"])
