@@ -60,6 +60,16 @@ WORKSPACE_URL = os.environ.get("RELEASE_TRAIN_WORKSPACE_URL") or "https://github
 COMPONENTS = ("ycash6", "ycash-dd", "librustzcash6", "lightwalletd-dd", "yecwallet-dd", "yew", "yolo",
               "chain-viz", "x402-ycash", "hawkeye", "wyec")
 TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
+# The Yugen line (6.23 and later, ycash6 upgrade/yugen; beta6 list): ycash-dd carries no Yugen, so it
+# leaves the train, and kogany (the third node line, released as koganyd), its crate fork and the
+# bundler join it. kogany's tag is v<its own version>-ycash.<the release's stage>, e.g.
+# v1.8.0-ycash.beta6 beside 6.24.0-beta6. `check --online` is not extended to this line yet (its
+# branch is upgrade/yugen, not repos.yaml's); it refuses such a train rather than check it wrongly.
+YUGEN_MINOR = 23
+YUGEN_DROPPED = ("ycash-dd",)
+YUGEN_RPC = (12, 13)     # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION), no extract_spec line yet
+YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
+YUGEN_TAGGED = {"kogany": re.compile(r"^v\d+\.\d+\.\d+-ycash\.(?P<stage>(?:rc|beta)[1-9]\d*)$")}
 SECTIONS = {
     "release": ("version", "rpcversion", "workspace"),
     "testnet": ("fast-vault-height", "fast-set-id", "slow-vault-height", "slow-set-id", "bundle-height"),
@@ -84,15 +94,32 @@ HAWKEYE_WYEC_PIN = "eth/tools/fetch-wyec.sh"
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-VERSION = re.compile(r"^6\.22\.\d+(?:-(?:rc|beta)[1-9]\d*)?$")
+VERSION = re.compile(r"^6\.(?P<minor>2[2-9])\.\d+(?:-(?:rc|beta)[1-9]\d*)?$")
 HEIGHT = re.compile(r"^[1-9]\d{0,8}$")
 # A value not known yet in a skeleton train (see the module doc); never allowed in these fields.
 PLACEHOLDER = "placeholder"
-NEVER_PLACEHOLDER = {("release", "version")} | {(name, "tag") for name in TAGGED}
+NEVER_PLACEHOLDER = {("release", "version")} | {(name, "tag") for name in list(TAGGED) + list(YUGEN_TAGGED)}
 
 
 class TrainError(Exception):
     pass
+
+
+def yugen_line(train):
+    """True for a train of the Yugen line (release.version 6.23 or later)."""
+    m = VERSION.match((train.get("release") or {}).get("version") or "")
+    return bool(m) and int(m.group("minor")) >= YUGEN_MINOR
+
+
+def components(train):
+    """The components the train must name: the vault line's, or the Yugen line's."""
+    if not yugen_line(train):
+        return COMPONENTS
+    return tuple(n for n in COMPONENTS if n not in YUGEN_DROPPED) + YUGEN_COMPONENTS
+
+
+def tagged(train):
+    return {n: p for n, p in TAGGED.items() if n in components(train)}
 
 
 def parse_flat(text, where):
@@ -151,31 +178,33 @@ def validate(train, filename=None):
                 problems.append("missing %s.%s" % (section, key))
         for key in sorted(set(got) - set(keys)):
             problems.append("unknown field %s.%s" % (section, key))
-    for name in COMPONENTS:
+    comps = components(train)
+    for name in comps:
         got = train.get(name)
         if got is None:
             problems.append("missing component %s" % name)
             continue
-        want = {"commit", "tag"} if name in TAGGED else {"commit"}
+        want = {"commit", "tag"} if name in TAGGED or name in YUGEN_TAGGED else {"commit"}
         for key in sorted(want - set(got)):
             problems.append("missing %s.%s" % (name, key))
         for key in sorted(set(got) - want):
             problems.append("unknown field %s.%s" % (name, key))
         if got.get("commit") is not None and not HEX40.match(got["commit"]):
             problems.append("%s.commit is not a full 40-hex commit: %r" % (name, got["commit"]))
-    for section in sorted(set(train) - set(SECTIONS) - set(COMPONENTS)):
+    for section in sorted(set(train) - set(SECTIONS) - set(comps)):
         problems.append("unknown section %s" % section)
     if problems:
         return problems
     rel, net = train["release"], train["testnet"]
     version = rel["version"]
     if version is None or not VERSION.match(version):
-        problems.append("release.version %r is not a 6.22.x release version" % version)
+        problems.append("release.version %r is not a 6.22.x (or, the Yugen line, 6.23.x or later) release version" % version)
     if version is None:
         return problems
+    rpcs = sorted(SPEC_MODE) + list(YUGEN_RPC) if yugen_line(train) else sorted(SPEC_MODE)
     if rel["rpcversion"] is not None and (not re.match(r"^[1-9]\d*$", rel["rpcversion"])
-                                          or int(rel["rpcversion"]) not in SPEC_MODE):
-        problems.append("release.rpcversion %r is not one of %s" % (rel["rpcversion"], sorted(SPEC_MODE)))
+                                          or int(rel["rpcversion"]) not in rpcs):
+        problems.append("release.rpcversion %r is not one of %s" % (rel["rpcversion"], rpcs))
     if rel["workspace"] is not None and not HEX40.match(rel["workspace"]):
         problems.append("release.workspace is not a full 40-hex commit: %r" % rel["workspace"])
     for key in ("fast-vault-height", "slow-vault-height", "bundle-height"):
@@ -194,9 +223,15 @@ def validate(train, filename=None):
         problems.append("an %s names testnet-yb-fast's vault height and set id" % stage)
     if stage == "final" and "none" in (net["slow-vault-height"], net["slow-set-id"]):
         problems.append("a final release names testnet-yb-slow's vault height and set id")
-    for name, pattern in TAGGED.items():
+    for name, pattern in tagged(train).items():
         if train[name]["tag"] != pattern.format(version=version):
             problems.append("%s.tag must be %s" % (name, pattern.format(version=version)))
+    for name, pattern in YUGEN_TAGGED.items():
+        if name in comps:
+            m = pattern.match(train[name]["tag"] or "")
+            want = version.split("-", 1)[1] if "-" in version else None
+            if not m or (want is not None and m.group("stage") != want) or (want is None):
+                problems.append("%s.tag must be v<version>-ycash.%s" % (name, want or "<stage>"))
     if filename is not None and os.path.basename(filename) != "v%s.yaml" % version:
         problems.append("the file of release %s is releases/v%s.yaml" % (version, version))
     return problems
@@ -213,7 +248,7 @@ def load(path):
 
 def pins(train):
     lines = []
-    for section in list(SECTIONS) + list(COMPONENTS):
+    for section in list(SECTIONS) + list(components(train)):
         for key, value in train[section].items():
             lines.append("TRAIN_%s_%s=%s" % (section.upper().replace("-", "_"), key.upper().replace("-", "_"), value))
     return lines
@@ -297,6 +332,8 @@ def spec_check(workspace_dir, mode, trees):
 
 
 def check_online(train, scratch, log=print):
+    if yugen_line(train):
+        return ["the Yugen line (6.23 and later) is not checked online yet: its branch is upgrade/yugen"]
     problems = []
     manifest = repos()
     rpc = int(train["release"]["rpcversion"])

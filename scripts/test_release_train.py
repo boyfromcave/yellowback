@@ -95,6 +95,28 @@ class Shape(unittest.TestCase):
         beta = train_text(version="6.22.0-beta1", fast_vault_height="none", fast_set_id="none")
         self.assertEqual(self.check(beta, "v6.22.0-beta1.yaml"), [])
 
+    def yugen_text(self, version="6.24.0-beta6", kogany_tag="v1.8.0-ycash.beta6"):
+        text = train_text(version=version, rpcversion=13, fast_set_id="none")
+        text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % ("2" * 40, version), "")
+        return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
+            "3" * 40, kogany_tag, "4" * 40, "5" * 40)
+
+    def test_the_yugen_line(self):
+        name = "v6.24.0-beta6.yaml"
+        self.assertEqual(self.check(self.yugen_text(), name), [])
+        lines = rt.pins(rt.parse_flat(self.yugen_text(), "x"))
+        self.assertIn("TRAIN_KOGANY_TAG=v1.8.0-ycash.beta6", lines)
+        self.assertIn("TRAIN_YUGEN_BUNDLER_COMMIT=" + "5" * 40, lines)
+        self.assertFalse(any(l.startswith("TRAIN_YCASH_DD_") for l in lines))
+        self.assertIn("kogany.tag must be v<version>-ycash.beta6", self.check(self.yugen_text(kogany_tag="v1.8.0-ycash.beta5"), name))
+        self.assertIn("missing component yugen-bundler", self.check(self.yugen_text().replace("yugen-bundler:\n  commit: %s\n" % ("5" * 40), ""), name))
+        with_dd = self.yugen_text() + "ycash-dd:\n  commit: %s\n  tag: vault-params/v6.24.0-beta6\n" % ("2" * 40)
+        self.assertIn("unknown section ycash-dd", self.check(with_dd, name))
+        self.assertIn("unknown section kogany", self.check(train_text() + "kogany:\n  commit: %s\n  tag: v1.8.0-ycash.rc1\n" % ("3" * 40)))
+        self.assertTrue(any("rpcversion" in p for p in self.check(train_text(rpcversion=13))))
+        train = rt.parse_flat(self.yugen_text(), "x")
+        self.assertTrue(any("not checked online" in p for p in rt.check_online(train, "/nonexistent")))
+
     def test_a_skeleton_passes_its_shape_and_lists_its_placeholders(self):
         text = train_text(version="6.22.0-beta3").replace("  rpcversion: 8", "  rpcversion: placeholder")
         text = text.replace("  commit: " + "2" * 40, "  commit: placeholder")
