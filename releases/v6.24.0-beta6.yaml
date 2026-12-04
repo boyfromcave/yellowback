@@ -7,7 +7,7 @@
 # yugen-bundler-image.yml).
 release:
   version: 6.24.0-beta6
-  rpcversion: 13           # unchanged from 6.23.0-beta5: ycash6 #194 and kogany #58 add yugen_checktransfer without a bump (a new call, no changed shape); bump on all lines together if the lead rules otherwise
+  rpcversion: 13           # unchanged from 6.23.0-beta5: ycash6 #173 and kogany #58 add yugen_checktransfer (ycash6 #194 only adds its -yugencheckrate budget) without a bump (a new call, no changed shape); bump on all lines together if the lead rules otherwise
   workspace: e0a1102e4e9706307efb4d1913725255febfc28a   # the workspace upgrade/vault commit the pins were taken at (2026-12-04); move it if the cut lands later
 testnet:
   fast-vault-height: 510400  # testnet-yb-fast's UPGRADE_VAULT height, unchanged since beta2
