@@ -17,10 +17,10 @@ testnet:
   slow-set-id: none
   bundle-height: none
 ycash6:
-  commit: dfee2e6b304e78085f11e588b3e2590437ca02bb      # upgrade/yugen dfee2e6b: #173 (bundler-first deposits), #194 (-yugencheckrate), #195 (prover pay run tests), #192 (qa), #197 (beta6 notes), #198 (proving run accepts 6.24), #199/#200 (docker helpers), #203 (transfers and withdrawals to the bundler first), #204 (Yugen leaf mempool cap 16 MB), all merged
+  commit: 2b5403bd90d25f6be9c89351c2b0782e992da67f      # upgrade/yugen 2b5403bd (#205 beta6 release notes, on dfee2e6b): #173 (bundler-first deposits), #194 (-yugencheckrate), #195 (prover pay run tests), #192 (qa), #197 (beta6 notes), #198 (proving run accepts 6.24), #199/#200 (docker helpers), #203 (transfers and withdrawals to the bundler first), #204 (Yugen leaf mempool cap 16 MB), all merged
   tag: v6.24.0-beta6
 librustzcash6:
-  commit: 057511f1d355ba47515672b9ae9625e7a35029f4  # ycash6 upgrade/yugen's Cargo.toml [patch.crates-io] rev; the rev at ycash6.commit dfee2e6b (check --online compares)
+  commit: 057511f1d355ba47515672b9ae9625e7a35029f4  # ycash6 upgrade/yugen's Cargo.toml [patch.crates-io] rev; the rev at ycash6.commit 2b5403bd (check --online compares)
 lightwalletd-dd:
   commit: 71b66ecf87004781c4339acf69cb843b64850bf6      # upgrade/yugen 71b66ec (yugen-hostd); no beta6 change
 yecwallet-dd:
@@ -38,10 +38,9 @@ hawkeye:
 wyec:
   commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5      # hawkeye's pin at hawkeye.commit
 kogany:
-  commit: 6cbeefed549687369adabcd0c440193120a0f7c4      # upgrade/yugen 6cbeefed5: #59 (relay), #62 (beta6 notes), #58 (yugen_checktransfer), #63/#64 (yugen object), #65 (prover pay run tests), #66 (notes), #67 (Yugen leaf mempool cap 16 MB, parity with ycashd), merged
+  commit: bcbf70c5f42e604907455b2190cd8baa18f46a87      # upgrade/yugen bcbf70c5 (#68 beta6 release notes, on 6cbeefed5): #59 (relay), #62 (beta6 notes), #58 (yugen_checktransfer), #63/#64 (yugen object), #65 (prover pay run tests), #66 (notes), #67 (Yugen leaf mempool cap 16 MB, parity with ycashd), merged
   tag: v1.8.0-ycash.beta6
 zakura-common-ycash:
   commit: f486998d692233011b09b51fc84c07a0ff030879      # kogany's [patch.crates-io] rev at kogany.commit
 yugen-bundler:
-  # TODO(cut): replace with the merge commit of boyfromcave/yugen-bundler #6 (reserve/rebuild after a rejected delivery) once merged; dd3672eb is the pre-#6 tip
-  commit: dd3672eb7fbda91ec43d187836b8a44c8b42415e      # upgrade/yugen dd3672e: #3 (coinbase reserve) and #5 (wallet route, bundled deposits), merged; the image's source commit
+  commit: e378bd4bc0c488156ff26f5001955eda93afd6d0      # upgrade/yugen e378bd4: #3 (coinbase reserve), #5 (wallet route, bundled deposits), #6 (delivered-bundle reservation, rebuild after a refused delivery), merged; the image's source commit (yugen-bundler@sha256:3dce7989)
