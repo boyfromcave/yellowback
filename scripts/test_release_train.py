@@ -108,7 +108,12 @@ class Shape(unittest.TestCase):
         self.assertIn("TRAIN_KOGANY_TAG=v1.8.0-ycash.beta6", lines)
         self.assertIn("TRAIN_YUGEN_BUNDLER_COMMIT=" + "5" * 40, lines)
         self.assertFalse(any(l.startswith("TRAIN_YCASH_DD_") for l in lines))
-        self.assertIn("kogany.tag must be v<version>-ycash.beta6", self.check(self.yugen_text(kogany_tag="v1.8.0-ycash.beta5"), name))
+        self.assertIn("kogany.tag must be v<version>-ycash.beta6[.<m>]", self.check(self.yugen_text(kogany_tag="v1.8.0-ycash.beta5"), name))
+        # A point release: 6.24.1-beta6 beside koganyd v1.8.0-ycash.beta6.1.
+        self.assertEqual(self.check(self.yugen_text(version="6.24.1-beta6", kogany_tag="v1.8.0-ycash.beta6.1"), "v6.24.1-beta6.yaml"), [])
+        for bad in ("v1.8.0-ycash.beta5.1", "v1.8.0-ycash.beta6.0", "v1.8.0-ycash.beta6.", "v1.8.0-ycash.beta6.1.1"):
+            self.assertIn("kogany.tag must be v<version>-ycash.beta6[.<m>]",
+                          self.check(self.yugen_text(version="6.24.1-beta6", kogany_tag=bad), "v6.24.1-beta6.yaml"), bad)
         self.assertIn("missing component yugen-bundler", self.check(self.yugen_text().replace("yugen-bundler:\n  commit: %s\n" % ("5" * 40), ""), name))
         with_dd = self.yugen_text() + "ycash-dd:\n  commit: %s\n  tag: vault-params/v6.24.0-beta6\n" % ("2" * 40)
         self.assertIn("unknown section ycash-dd", self.check(with_dd, name))
