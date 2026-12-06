@@ -4,13 +4,14 @@
 # restores state bundle v4 with the Yugen proof store), #208 (test fixes); kogany #70 (backup restore
 # and finalized reads keep the proof sidecar). The shared bootstrap v4 reader on the 6.22 line (ycash6
 # upgrade/vault #211, ycash-dd #233) and the v4 tooling (ycash-infra #91) are not train components.
-# No consensus change, no database format change, rpcversion 13. The `placeholder` values are filled in
-# at the cut (wt/beta6-1-cut-runbook.md step 4): each TODO(cut) line names its source.
+# No consensus change, no database format change, rpcversion 13. The Yugen line drops ycash-dd from the
+# train; its pairing tag vault-params/v6.24.1-beta6 goes on ycash-dd upgrade/vault 2cb8e5ee649bd1719109a72948dc9f7cca70a63d
+# (#235, the 6.24.1-beta6 notes section, on #233). Pins filled in on 2026-12-06 from each repo's tip (git
+# ls-remote / fetch); every pin but ycash6 and kogany is unchanged since v6.24.0-beta6.
 release:
   version: 6.24.1-beta6
   rpcversion: 13           # unchanged from 6.23.0-beta5: ycash6 #173 and kogany #58 add yugen_checktransfer (ycash6 #194 only adds its -yugencheckrate budget) without a bump (a new call, no changed shape); bump on all lines together if the lead rules otherwise
-  # TODO(cut): the workspace upgrade/vault tip once this train and the version/notes PRs are merged
-  workspace: placeholder
+  workspace: 1edcfc0650dc33f21840362ed2ebbca2eb760b7d   # the workspace upgrade/vault commit the pins were taken at (2026-12-06); move it if the cut lands later
 testnet:
   fast-vault-height: 510400  # testnet-yb-fast's UPGRADE_VAULT height, unchanged since beta2
   fast-set-id: none          # no fast attestor set ceremony in beta6
@@ -18,8 +19,7 @@ testnet:
   slow-set-id: none
   bundle-height: none
 ycash6:
-  # TODO(cut): upgrade/yugen tip after ycash6 #212 (6.24.1-beta6 version + notes) merges; on 5854905c (#210, #209, #208) + #212 only
-  commit: placeholder
+  commit: 0aaa8211bebafddbb16a98a7f8c6fde6766a33ca      # upgrade/yugen 0aaa8211 (#212 version 6.24.1-beta6 + notes, on 5854905c): #208 (test fixes), #209 (-reindex keeps the stored proof sidecar), #210 (ycash-bootstrap restores state bundle v4), merged
   tag: v6.24.1-beta6
 librustzcash6:
   commit: 057511f1d355ba47515672b9ae9625e7a35029f4  # ycash6's Cargo.toml [patch.crates-io] rev, unchanged since beta6 (check --online compares)
@@ -40,8 +40,7 @@ hawkeye:
 wyec:
   commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5      # hawkeye's pin at hawkeye.commit
 kogany:
-  # TODO(cut): upgrade/yugen tip after kogany #71 (point-release tags + beta6.1 notes) merges; on e311381d (#70) + #71 only
-  commit: placeholder
+  commit: 65c5dd59acd15be63e2cca410015ba12ccc16cb1      # upgrade/yugen 65c5dd59 (#71 point-release tags + beta6.1 notes, on e311381d): #70 (backup restore and finalized reads keep the proof sidecar), merged
   tag: v1.8.0-ycash.beta6.1
 zakura-common-ycash:
   commit: f486998d692233011b09b51fc84c07a0ff030879      # kogany's [patch.crates-io] rev, unchanged since beta6
