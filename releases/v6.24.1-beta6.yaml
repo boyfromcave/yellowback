@@ -1,0 +1,49 @@
+# The 6.24.1-beta6 train of the Yugen line: the beta6.1 point release (the Yugen proof-storage fix).
+# Copied from v6.24.0-beta6.yaml; every pin not named below is beta6's, unchanged. Content: ycash6 #209
+# (-reindex keeps a block's stored proof sidecar; connect falls back to it), #210 (ycash-bootstrap
+# restores state bundle v4 with the Yugen proof store), #208 (test fixes); kogany #70 (backup restore
+# and finalized reads keep the proof sidecar). The shared bootstrap v4 reader on the 6.22 line (ycash6
+# upgrade/vault #211, ycash-dd #233) and the v4 tooling (ycash-infra #91) are not train components.
+# No consensus change, no database format change, rpcversion 13. The `placeholder` values are filled in
+# at the cut (wt/beta6-1-cut-runbook.md step 4): each TODO(cut) line names its source.
+release:
+  version: 6.24.1-beta6
+  rpcversion: 13           # unchanged from 6.23.0-beta5: ycash6 #173 and kogany #58 add yugen_checktransfer (ycash6 #194 only adds its -yugencheckrate budget) without a bump (a new call, no changed shape); bump on all lines together if the lead rules otherwise
+  # TODO(cut): the workspace upgrade/vault tip once this train and the version/notes PRs are merged
+  workspace: placeholder
+testnet:
+  fast-vault-height: 510400  # testnet-yb-fast's UPGRADE_VAULT height, unchanged since beta2
+  fast-set-id: none          # no fast attestor set ceremony in beta6
+  slow-vault-height: none
+  slow-set-id: none
+  bundle-height: none
+ycash6:
+  # TODO(cut): upgrade/yugen tip after ycash6 #212 (6.24.1-beta6 version + notes) merges; on 5854905c (#210, #209, #208) + #212 only
+  commit: placeholder
+  tag: v6.24.1-beta6
+librustzcash6:
+  commit: 057511f1d355ba47515672b9ae9625e7a35029f4  # ycash6's Cargo.toml [patch.crates-io] rev, unchanged since beta6 (check --online compares)
+lightwalletd-dd:
+  commit: 71b66ecf87004781c4339acf69cb843b64850bf6      # upgrade/yugen 71b66ec (yugen-hostd); no beta6 change
+yecwallet-dd:
+  commit: 3a383eb04b6adcc9efd3b939b52f2ebd49d5ceb8      # upgrade/yugen 3a383eb; bundles the ycashd of ycash6.commit; the wallet reaches the bundler through ycashd -yugenbundler
+yew:
+  commit: 90326d750f9cff4b77d4662abc397aed4b806a3f      # upgrade/yugen 90326d7: #70 (yewd submits to a bundler first) and #75 (a bundled deposit counts as mined only when its nf1 is mined), merged
+yolo:
+  commit: 98bdef9c256211b95f7ac218fd6a707b22ed2188      # upgrade/yugen 98bdef9c or later: no beta6 change needed (takes the template's transactions in order; the node picks bundles over leaves, N-D20 and -yugenleafwait)
+chain-viz:
+  commit: f24e2d35f94df88717a5869bc9416d89671af8f7  # upgrade/vault (no upgrade/yugen branch)
+x402-ycash:
+  commit: 192d96e815427636376f0f9a8b84610348a3467b      # unaffected (not Yugen-aware); the train records what was tested
+hawkeye:
+  commit: 7029cbb33f9bac8c811161b38e947ad44e726b17  # upgrade/vault (no upgrade/yugen branch)
+wyec:
+  commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5      # hawkeye's pin at hawkeye.commit
+kogany:
+  # TODO(cut): upgrade/yugen tip after kogany #71 (point-release tags + beta6.1 notes) merges; on e311381d (#70) + #71 only
+  commit: placeholder
+  tag: v1.8.0-ycash.beta6.1
+zakura-common-ycash:
+  commit: f486998d692233011b09b51fc84c07a0ff030879      # kogany's [patch.crates-io] rev, unchanged since beta6
+yugen-bundler:
+  commit: e378bd4bc0c488156ff26f5001955eda93afd6d0      # upgrade/yugen e378bd4: #3 (coinbase reserve), #5 (wallet route, bundled deposits), #6 (delivered-bundle reservation, rebuild after a refused delivery), merged; the image's source commit (yugen-bundler@sha256:3dce7989)

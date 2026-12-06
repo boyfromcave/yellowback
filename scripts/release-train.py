@@ -63,7 +63,8 @@ TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
 # The Yugen line (6.23 and later, ycash6 upgrade/yugen; beta6 list): ycash-dd carries no Yugen, so it
 # leaves the train, and kogany (the third node line, released as koganyd), its crate fork and the
 # bundler join it. kogany's tag is v<its own version>-ycash.<the release's stage>, e.g.
-# v1.8.0-ycash.beta6 beside 6.24.0-beta6. `check --online` takes each component's commit on its
+# v1.8.0-ycash.beta6 beside 6.24.0-beta6; a point release may add `.<m>` (v1.8.0-ycash.beta6.1 beside
+# 6.24.1-beta6, kogany's own guard accepts the form). `check --online` takes each component's commit on its
 # upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
 YUGEN_MINOR = 23
 YUGEN_DROPPED = ("ycash-dd",)
@@ -81,7 +82,7 @@ YUGEN_RPC_SOURCES = {
 # The crate forks pinned by exact rev in a node's Cargo.toml: (node, fork, repository URL fragment).
 YUGEN_CRATE_PINS = [("ycash6", "librustzcash6", "boyfromcave/librustzcash6"),
                     ("kogany", "zakura-common-ycash", "boyfromcave/zakura-common-ycash")]
-YUGEN_TAGGED = {"kogany": re.compile(r"^v\d+\.\d+\.\d+-ycash\.(?P<stage>(?:rc|beta)[1-9]\d*)$")}
+YUGEN_TAGGED = {"kogany": re.compile(r"^v\d+\.\d+\.\d+-ycash\.(?P<stage>(?:rc|beta)[1-9]\d*)(?:\.[1-9]\d*)?$")}
 SECTIONS = {
     "release": ("version", "rpcversion", "workspace"),
     "testnet": ("fast-vault-height", "fast-set-id", "slow-vault-height", "slow-set-id", "bundle-height"),
@@ -243,7 +244,7 @@ def validate(train, filename=None):
             m = pattern.match(train[name]["tag"] or "")
             want = version.split("-", 1)[1] if "-" in version else None
             if not m or (want is not None and m.group("stage") != want) or (want is None):
-                problems.append("%s.tag must be v<version>-ycash.%s" % (name, want or "<stage>"))
+                problems.append("%s.tag must be v<version>-ycash.%s[.<m>]" % (name, want or "<stage>"))
     if filename is not None and os.path.basename(filename) != "v%s.yaml" % version:
         problems.append("the file of release %s is releases/v%s.yaml" % (version, version))
     return problems
