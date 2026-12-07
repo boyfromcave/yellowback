@@ -26,7 +26,7 @@ librustzcash6:
 lightwalletd-dd:
   commit: 71b66ecf87004781c4339acf69cb843b64850bf6      # upgrade/yugen 71b66ec (yugen-hostd); no beta6 change
 yecwallet-dd:
-  commit: 3a383eb04b6adcc9efd3b939b52f2ebd49d5ceb8      # upgrade/yugen 3a383eb; bundles the ycashd of ycash6.commit; the wallet reaches the bundler through ycashd -yugenbundler
+  commit: 54b0ee06224668389bee58f6e65ad334ecdf4b1b      # upgrade/yugen 54b0ee0 (#28, on 3a383eb): YecWallet 6.24.1-beta6, bundles the ycashd of ycash6.commit and its b2verify; released as tag v6.24.1-beta6 (2026-12-07); the wallet reaches the bundler through ycashd -yugenbundler
 yew:
   commit: 90326d750f9cff4b77d4662abc397aed4b806a3f      # upgrade/yugen 90326d7: #70 (yewd submits to a bundler first) and #75 (a bundled deposit counts as mined only when its nf1 is mined), merged
 yolo:
