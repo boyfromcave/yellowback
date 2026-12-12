@@ -1,6 +1,6 @@
 # PQREADY plan: three upgrades, PQREADY → VAULT → YUGEN
 
-**Revision 2 (2026-12-12). Draft for the Yellowback lead architect. The maps are done and the first
+**Revision 3 (2026-12-12). For the Yellowback lead architect, whose decisions of 2026-12-12 it records (§2.1). The maps are done and the first
 implementation wave has started on local, unpushed branches (§2); nothing is merged.**
 Written for the Ycash developers and the reviewers of a consensus change. The plan splits what the
 `upgrade/vault` and `upgrade/yugen` lines carry today into three network upgrades that activate in
@@ -9,7 +9,14 @@ steps ([the decision record](decision-coinbase-to-pq-2026-12-12.md)). Its status
 the record once work starts. Items are numbered **PQ-D\*** (decisions, §3), **R-\*** (requirements,
 §6), **V-\*** (verification tasks, §8 V) and by chunk letter (work packages, §8).
 
-**What revision 2 changes.** Every place that waited for a map is filled from the three reports
+**What revision 3 changes.** It records the lead architect's decisions of 2026-12-12: PQ-D9
+(a real slot), PQ-D13 (the conflict with Sapling withdraw-only is resolved through step 2, as an
+ordering of heights), PQ-D11 and PQ-D12 (no exceptions at step 2) and part of PQ-D21 (local
+branches until the slot work is reviewed). PQ-D5 and PQ-D8 are amended to match, and Sapling
+withdraw-only gets its own height. Proposals not named in those decisions (PQ-D14, PQ-D15,
+PQ-D23..PQ-D25) are still proposals.
+
+**What revision 2 changed.** Every place that waited for a map is filled from the three reports
 below. New entries in §3 are marked "proposed by the lead agent 2026-12-12, awaiting the lead
 architect" unless they say decided. Where the reports disagree, or mark a statement inferred or
 unverified, the plan says so and creates a verification task (§8 V); it does not choose silently.
@@ -69,7 +76,7 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 | M-2 | kogany map | n/a | n/a | done (report) | n/a | — |
 | M-3 | Clients inventory | n/a | n/a | n/a | n/a | done (report) |
 | M-4 | Map of Sapling withdraw-only on ycash6 (Y6-T10 was not mapped) | n/a | [ ] | n/a | n/a | — |
-| D-0 | Proposed decisions taken by the lead architect (PQ-D9, PQ-D14, PQ-D15, PQ-D23..PQ-D25), then the open ones | — | — | — | — | [ ] |
+| D-0 | Decisions: PQ-D9, PQ-D11, PQ-D12, PQ-D13 taken 2026-12-12; still proposed: PQ-D14, PQ-D15, PQ-D23..PQ-D25; then the open ones | — | — | — | — | [~] |
 | S-1 | PQREADY specification (rules, coinbase steps, registry predicate) | — | — | — | — | [ ] |
 | B-1 | Branch `upgrade/pqready` cut in each repository | [ ] | [~] local, unpushed | [~] local, unpushed (both) | [ ] | [ ] |
 | N-0 | Shared constants record | — | — | — | — | [ ] |
@@ -78,7 +85,7 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 | N-3 | Coinbase step 1 (allow, exempt), own height | [ ] | [ ] | [ ] | n/a | — |
 | N-4 | Coinbase step 2 (require), height unset | [ ] | [ ] | [ ] | n/a | — |
 | N-5 | VAULT regated after PQREADY; activated, not armed | [ ] | [ ] | [ ] | [ ] | — |
-| N-6 | YUGEN regated after VAULT; Sapling withdraw-only; non-stranding constraint | n/a (no Yugen on this line) | [ ] | [ ] | [ ] | — |
+| N-6 | YUGEN regated after VAULT; Sapling withdraw-only at its own height, at or above step 2 | n/a (no Yugen on this line) | [ ] | [ ] | [ ] | — |
 | N-7 | Mining RPCs and wallet under the new coinbase rules | [ ] | [ ] | [ ] | n/a | — |
 | N-8 | Chain parameters and release tooling | [ ] | [ ] | [ ] | — | [ ] |
 | C-1 | Clients (per the inventory) | n/a | n/a | n/a | n/a | [ ] |
@@ -96,10 +103,11 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 
 **State in one paragraph.** The maps are done. The **slot and gating split** (N-1, N-2) is in
 progress on ycash6 with `librustzcash6`, and on kogany with `zakura-common-ycash`, on local
-branches `pq/slot`, unpushed. It is built to the proposals PQ-D9, PQ-D14 and PQ-D23..PQ-D25, which
-the lead architect has not yet taken; if one is decided differently the affected constant or rule
+branches `pq/slot`, unpushed. PQ-D9 is decided. The wave is also built to the proposals PQ-D14 and PQ-D23..PQ-D25,
+which the lead architect has not yet taken; if one is decided differently the affected constant or rule
 changes before anything is pushed. The coinbase rule (N-3, N-4) is not started. ycash-dd is not
-started.
+started. By PQ-D21, all PQREADY work stays on local branches until the slot work has two reviews
+and passing tests; then `upgrade/pqready` is pushed.
 
 ### 2.1 Run log
 
@@ -119,6 +127,20 @@ changes.
 - 2026-12-12: **revision 2** of this plan: placeholders filled from the maps; PQ-D9, PQ-D14,
   PQ-D15 and PQ-D23..PQ-D25 proposed; PQ-D22 extended (step 1 has its own height); the two
   conflicts found by the kogany map recorded under PQ-D13 with options, not decided.
+- 2026-12-12: **lead architect decisions**, recorded in revision 3.
+  - **PQ-D9 decided:** PQREADY is a real slot (own ID, height, script flag); mainnet may activate
+    the three upgrades one after the other; the fast testnet gives PQREADY the recorded Vault
+    height 510,400; no reset.
+  - **PQ-D13 decided in direction:** resolved through step 2, as an ordering constraint: on every
+    network the Sapling-withdraw-only height is at or above the step 2 height, and from step 2
+    earlier coinbase that is still unspent is released from forced shielding. Sapling
+    withdraw-only gets its own height per network. This amends PQ-D5 and PQ-D8.
+  - **PQ-D11 and PQ-D12 decided:** at step 2 every value-carrying coinbase output is
+    post-quantum, with no exceptions.
+  - **PQ-D21 partly decided:** local branches until the slot work has two reviews and passing
+    tests, then `upgrade/pqready` is pushed; `upgrade/vault` and `upgrade/yugen` unchanged for now.
+  - The coinbase decision record is amended in the same commit (step 1 wording, step 2 release,
+    no exceptions).
 
 ## 3. Decisions
 
@@ -130,16 +152,16 @@ considered, trade-offs, reasons, what would reverse it) in this directory before
 | PQ-D1 | Three upgrades in order, PQREADY → VAULT → YUGEN, on one branch `upgrade/pqready` cut from `upgrade/yugen` in each repository. **This reverses quantum plan decision D-Q-10** ("ride `UPGRADE_VAULT`: no new branch ID, no `librustzcash6` change; quantum ships with vault or not at all"); the documents to amend are work package W-2 | **decided** 2026-12-12 (the brief for this plan) | this plan §4; a full record is owed (W-1) |
 | PQ-D2 | PQREADY's scope: the two signature schemes (`OP_CHECKPQSIG` 0xc2), the post-quantum addresses, the two-step coinbase rule | **decided** 2026-12-12 (the brief for this plan) | this plan §4 |
 | PQ-D3 | No mining to Yugen: no Yugen destination in `z_shieldcoinbase`, not a requirement | **decided** 2026-12-12 | [coinbase record](decision-coinbase-to-pq-2026-12-12.md) §4 |
-| PQ-D4 | Coinbase step 1, at PQREADY activation: a coinbase output to the post-quantum pay-to-key-hash script with any registered scheme is valid and exempt from shield-before-spend; legacy and Sapling coinbase stay valid under today's rule | **decided** 2026-12-12 | coinbase record §1 |
-| PQ-D5 | Coinbase step 2, at a later separately set height: every value-carrying coinbase output is such an output; Sapling coinbase ends; zero-value data outputs stay allowed; coinbase created before the height keeps the old rule | **decided** 2026-12-12 | coinbase record §1 |
+| PQ-D4 | Coinbase step 1, at the step-1 height (own parameter per network, PQ-D22; PQREADY activation where none is already active): a coinbase output to the post-quantum pay-to-key-hash script with any registered scheme is valid and exempt from shield-before-spend; legacy and Sapling coinbase stay valid under today's rule | **decided** 2026-12-12 | coinbase record §1 |
+| PQ-D5 | Coinbase step 2, at a later separately set height: every value-carrying coinbase output is such an output; Sapling coinbase ends; zero-value data outputs stay allowed. **Amended 2026-12-12 (with PQ-D13):** coinbase created before the height keeps the old rule only until the step 2 height; from step 2, earlier coinbase that is still unspent is released from forced shielding. The earlier wording was "coinbase created before the height keeps the old rule" | **decided** 2026-12-12, amended the same day | coinbase record §1; §4.3 |
 | PQ-D6 | The coinbase rule refers to the scheme registry; a new script shape joins a short list of coinbase-eligible shapes in the upgrade that introduces it | **decided** 2026-12-12 | coinbase record §1 |
 | PQ-D7 | VAULT's scope: the vault primitive, the set opcodes, the YED module; activated but not armed | **decided** 2026-12-12 (the brief for this plan); what "armed" means and what arms it is PQ-D19 | this plan §4 |
-| PQ-D8 | YUGEN's scope: as today, plus Sapling withdraw-only | **decided** 2026-12-12 (the brief for this plan); the constraint it creates is PQ-D13 | this plan §4 |
-| PQ-D9 | Activation shape. **Proposal:** PQREADY is built as a real slot (own branch ID, own height, own script flag) so that mainnet may activate the three upgrades one after the other; on the existing fast testnet PQREADY takes the recorded Vault height 510,400, the only height that keeps that chain (F2); no testnet reset | **proposed by the lead agent 2026-12-12, awaiting the lead architect** | §7 (options, evidence, what is unverified, what would reverse it) |
-| PQ-D10 | How and when the step 2 height is set, and whether it sits before, at or after VAULT and YUGEN. Input from the kogany map: if YUGEN comes before step 2, Sapling coinbase conflicts with withdraw-only (§4.3, conflict 2) | **open**; one option is recorded in §4.3, not chosen | §4.3, §10 |
-| PQ-D11 | Do Yugen prover fee payouts (the coinbase record run) fall under step 2. Input: the kogany map reads them as coinbase outputs whose payee script is not restricted to post-quantum; the ycash6 map did not read the record run (V-4) | **open** | coinbase record §8 q.1; §4.4 |
-| PQ-D12 | Do voluntary development-fund outputs fall under step 2 | **open** | coinbase record §8 q.2 |
-| PQ-D13 | The two conflicts between the coinbase rules and Sapling withdraw-only: legacy coinbase stranded, and Sapling coinbase adding value to Sapling after withdraw-only | **open**; three options recorded with trade-offs in §4.3; one is named as the lead agent's proposal to weigh, **not a decision** | §4.3 |
+| PQ-D8 | YUGEN's scope: as today. **Amended 2026-12-12 (with PQ-D13):** Sapling withdraw-only belongs to the Yugen step in scope, with its own height parameter per network | **decided** 2026-12-12, amended the same day | this plan §4, §4.3 |
+| PQ-D9 | Activation shape: PQREADY is a real slot (own branch ID, own height, own script flag); mainnet may activate the three upgrades one after the other; the existing fast testnet gives PQREADY the recorded Vault height 510,400, the only height that keeps that chain (F2); no testnet reset | **decided** 2026-12-12 (the lead architect; proposed by the lead agent the same day) | §7 (options, evidence, what is unverified, what would reverse it) |
+| PQ-D10 | How and when the step 2 height is set. PQ-D13 now bounds it from one side: the Sapling-withdraw-only height is never below it | **open** (the gates and the number); its order against withdraw-only is decided | §4.3, §10 |
+| PQ-D11 | Yugen prover fee payouts fall under step 2: any prover payout that is a coinbase output must be post-quantum. No exception. V-4 stays, to size the work, not to decide scope | **decided** 2026-12-12 | coinbase record §1, §8 q.1; §4.4 |
+| PQ-D12 | Voluntary development-fund payments fall under step 2: a fund output in a coinbase must be post-quantum. No exception | **decided** 2026-12-12 | coinbase record §1, §8 q.2; §4.4 |
+| PQ-D13 | The conflict between Sapling withdraw-only and coinbase is resolved through step 2 of the mining rule (option A of §4.3), stated as an ordering constraint: on every network the Sapling-withdraw-only height is at or above the step 2 height; from step 2, coinbase created earlier that is still unspent is released from forced shielding. Sapling withdraw-only has its own height parameter per network | **decided in direction** 2026-12-12; the byte-level rule is S-1's; a decision record is owed (W-1) | §4.3 |
 | PQ-D14 | Upgrade identity. **Proposal:** branch ID `0x50515231` for PQREADY; a separate ID for the slow testnet profile (value to be allocated in N-0); PQREADY sits directly before Vault in every line's upgrade list; `pqFalconHeight` stays a separate parameter, read relative to PQREADY. F1 becomes an ordering constraint: `librustzcash6` and the common fork must know the ID before any block is built in a PQREADY-only epoch | **proposed by the lead agent 2026-12-12, awaiting the lead architect** | §5 |
 | PQ-D15 | The base branch where a repository has no `upgrade/yugen`. **Proposal for ycash-dd:** cut `upgrade/pqready` from `origin/upgrade/vault` (its only integration line; there is no Yugen on ycash-dd, so N-6 does not apply to it). The other repositories without `upgrade/yugen` (chain-viz, hawkeye, ycash-infra, yb-calibration, the two sites) stay open: the inventory finds most of them need no code change | ycash-dd: **proposed by the lead agent 2026-12-12, awaiting the lead architect**; the rest **open** | §8 B-1; inventory §4, §12 |
 | PQ-D16 | Release line version numbers and the `rpcversion` step for `upgrade/pqready`. Input: no `yed_*`, `vault_*` or `set_*` shape changes; `getblockchaininfo.upgrades` gains an entry and the post-quantum calls open earlier; the ycash6 map infers a step is due by the precedent of version 10, the inventory treats it as undecided | **open** | §8 N-7; §13 item 7 |
@@ -147,8 +169,8 @@ considered, trade-offs, reasons, what would reverse it) in this directory before
 | PQ-D18 | Which coins the step 1 exemption covers: by the spend's height alone, or also by the coin's height (post-quantum coinbase coins already exist on the testnets). Input: both node maps key the exemption on the spent output's script and need no coin-height test; with PQ-D22's step 1 height the spend's height is the gate | **open** | coinbase record §8 q.6; §8 N-3 |
 | PQ-D19 | "Activated but not armed" for VAULT: the exact meaning for the primitive, the wYEC template and the YED module, and the act that arms each | **open** | — |
 | PQ-D20 | kogany's coinbase rule diverges from upstream Zakura's (shield-first for post-quantum coinbase): how each upstream sync is checked for it | **open** | coinbase record §3.2 |
-| PQ-D22 | The grace period: the span between the step 1 and step 2 heights exists to let pools get ready **and** to preserve fast-testnet history; the two heights are separate consensus parameters per network; a network with no step 2 height never enforces step 2; on an existing testnet the step 2 height is set above the tip. **Step 1 has its own height parameter per network:** it is never below the PQREADY height, equals it on a network that activates PQREADY in the future, and on a chain where Vault is already active it is set above the tip, so that binaries already running there are not forked off by a relaxation that applies from a past height | **decided** 2026-12-12 (the step 1 height with the grace period) | coinbase record §1 item 4, §1.1; §8 N-3. The record's sentence "Step 1, at PQREADY activation" needs the matching clarification (W-1) |
-| PQ-D21 | What happens to the `upgrade/vault` and `upgrade/yugen` branches and their release trains once `upgrade/pqready` exists | **open** | §8 W-1 |
+| PQ-D22 | The grace period: the span between the step 1 and step 2 heights exists to let pools get ready **and** to preserve fast-testnet history; the two heights are separate consensus parameters per network; a network with no step 2 height never enforces step 2; on an existing testnet the step 2 height is set above the tip. **Step 1 has its own height parameter per network:** it is never below the PQREADY height, equals it on a network that activates PQREADY in the future, and on a chain where Vault is already active it is set above the tip, so that binaries already running there are not forked off by a relaxation that applies from a past height | **decided** 2026-12-12 (the step 1 height with the grace period) | coinbase record §1 item 4, §1.1; §8 N-3. The record's step 1 sentence was amended to match on 2026-12-12 (record §1.2) |
+| PQ-D21 | Branches. **Decided in part:** all PQREADY work stays on local branches until the slot work (N-1, N-2) has two reviews and passing tests; then `upgrade/pqready` is pushed. `upgrade/vault` and `upgrade/yugen` are unchanged for now. Still open: what becomes of those two branches and their release trains afterwards | **partly decided** 2026-12-12; the rest **open** | §8 B-1, W-1 |
 | PQ-D23 | Regtest convenience. **Proposal:** on regtest, setting the Vault height alone implies PQREADY at the same height, so the harness entry points the inventory lists (about 40 files across 11 repositories) stay unchanged; on every other network "Vault set, PQREADY unset" is refused at start | **proposed by the lead agent 2026-12-12, awaiting the lead architect** | §5.2 |
 | PQ-D24 | What moves with the signatures. **Proposal:** `OP_CHECKSEQUENCEVERIFY` and the BIP68 sequence locks stay with VAULT; the `TX_PQCHANNEL` template moves to PQREADY with `TX_PQPKH` (both node maps agree: its lock is `OP_CHECKLOCKTIMEVERIFY`) | **proposed by the lead agent 2026-12-12, awaiting the lead architect** | §4.1.4 |
 | PQ-D25 | Schedule rules for the new slot. **Proposal:** the v4-only rule (quantum spec R-A3) starts at PQREADY; PQREADY requires Sapling at or below it and excludes NU5 and later; Vault requires PQREADY at or below it; two activation heights are equal or far enough apart for wallets (F3; the minimum gap is set in S-1) | **proposed by the lead agent 2026-12-12, awaiting the lead architect** | §5.3 |
@@ -166,7 +188,7 @@ active at or below its height". kogany orders its upgrades `Canopy, Shadow, Vaul
 |---|---|---|---|
 | **PQREADY** | SLH-DSA-SHA2-128s and FN-DSA-512 under `OP_CHECKPQSIG` (0xc2); the post-quantum pay-to-key-hash script and its addresses (`sqf…` / `sqs…` and the testnet and regtest forms); coinbase step 1; the definition of coinbase step 2 with its own height | the post-quantum parts of `UPGRADE_VAULT` | the upgrade itself; both coinbase steps; the registry predicate |
 | **VAULT** | The vault primitive (`OP_CHECKSETSIG` 0xc0, `OP_CHECKSETDORMANT` 0xc1, `OP_CHECKSEQUENCEVERIFY` 0xb2, signer sets, templates), the wYEC template, the YED module and its addresses (`ybf…` / `ybs…`); **activated but not armed** | `UPGRADE_VAULT`, less the post-quantum parts | the "not armed" state (PQ-D19) |
-| **YUGEN** | The Yugen pool as today | `UPGRADE_YUGEN` | Sapling withdraw-only; the non-stranding constraint (§4.3) |
+| **YUGEN** | The Yugen pool as today | `UPGRADE_YUGEN` | Sapling withdraw-only, in YUGEN's scope with its own height, never below the step 2 height (§4.3) |
 
 ### 4.1 What "moves" means
 
@@ -281,7 +303,7 @@ vault template.
   (used by kogany) before a block can be built or a wallet can sign (F1; kogany map §3e, §4
   item 8).
 
-### 4.3 Two conflicts with Sapling withdraw-only (PQ-D13, open)
+### 4.3 Sapling withdraw-only and coinbase: the conflicts and the decision (PQ-D13)
 
 Revision 1 stated one constraint. The kogany map (§3d) found that it is two conflicts, and that
 the first is wider than stated.
@@ -299,8 +321,54 @@ has a negative Sapling value balance: it deposits. If YUGEN activates before ste
 the two heights either the coinbase is exempt from withdraw-only, or Sapling coinbase ends at
 YUGEN and not at step 2 as PQ-D5 states.
 
-**The two rules must not strand a coin (R-6), and N-6 does not open before PQ-D13 has a decision
-record.** The options, recorded for the lead architect:
+**Decision (the lead architect, 2026-12-12, in direction): the conflict is resolved through
+step 2 of the mining rule.** It is stated as an ordering of heights, not as "at Yugen
+activation":
+
+1. **Sapling withdraw-only has its own height parameter per network.** It belongs to the Yugen
+   step in scope (PQ-D8). On a new network it may equal the Yugen activation height. On a
+   network where Yugen is already active (the fast testnet) it is set above the current tip, as
+   the step 1 and step 2 heights are.
+2. **On every network the Sapling-withdraw-only height is at or above the step 2 height.** A
+   schedule that breaks the order is refused at start. Because a network with no step 2 height
+   never enforces step 2 (PQ-D22), a network with no step 2 height cannot set a withdraw-only
+   height.
+3. **From the step 2 height, coinbase created earlier that is still unspent is released from
+   forced shielding.** It spends like any transparent coin once mature. This amends the earlier
+   wording of step 2 (PQ-D5: "coinbase created before the height keeps the old rule").
+
+Why this closes both conflicts. From step 2 every new value-carrying coinbase output is
+post-quantum, so no Sapling coinbase exists at or after the withdraw-only height (conflict 2).
+From step 2 no coinbase coin, old or new, needs a shielded hop, so none depends on a Sapling
+deposit when deposits end (conflict 1). In effect forced shielding of coinbase ends at the step 2
+height: the rule then binds no coin.
+
+**Consequence for the fast testnet: no block already mined is affected.** With the step 1, step 2
+and withdraw-only heights all set above the tip, everything on that chain predates all three:
+Sapling deposits made after the Yugen activation, legacy and Sapling coinbases, and prover
+payouts to any address type. Acceptance: a full reindex of the fast-testnet chain passes on all
+three node lines with the three heights set above the tip (T-5).
+
+**Trade-offs accepted.** A decided rule (PQ-D5) is amended. Forced shielding ends for every
+coinbase coin at step 2, a larger relaxation than step 1 alone. Sapling keeps taking deposits
+after Yugen activates, until the withdraw-only height, on any network where the two heights
+differ; pages that describe Yugen must say "from the withdraw-only height", not "from Yugen".
+One more consensus height per network. Withdraw-only now waits for step 2, and step 2 waits for
+the pool gates (G-9).
+
+**What would reverse it.** Pools that cannot meet step 2 while withdraw-only is wanted sooner
+(then a carve-out, option B, would have to be reopened); or a finding that releasing old
+coinbase at step 2 breaks a rule another component relies on (N-7 reads the wallet and vault
+RPC sites that assume the shielding rule).
+
+**Left to the specification (S-1), flagged, not decided here.** (a) Whether the withdraw-only
+height may be below the Yugen activation height: the decision says it "may equal" it on a new
+network; this plan reads that as "not below", since below it there is no other shielded
+destination, and S-1 confirms. (b) The exact form of the release on the spend side: one height
+test in the coinbase branch of the input check.
+
+The options as they were recorded before the decision (the decided rule takes option A's
+release and option C's separate height):
 
 | Option | What it is | Resolves | Trade-offs |
 |---|---|---|---|
@@ -308,13 +376,6 @@ record.** The options, recorded for the lead architect:
 | **B. A Sapling deposit carve-out for coinbase** | Withdraw-only exempts (i) a transaction whose transparent inputs are all coinbase coins, and (ii) the coinbase transaction itself until step 2 | Both, with PQ-D5 unchanged | Sapling is then not withdraw-only: value keeps entering it for as long as legacy coinbase coins exist, which has no end. Adds a named exception to a consensus rule and diverges from upstream's form of the rule (kogany map §3d). The statement "Sapling is withdraw-only from YUGEN" would need a qualifier on every page |
 | **C. Withdraw-only at a later height than YUGEN** | Sapling withdraw-only gets its own height parameter, set after step 2 plus a period in which holders shield or move legacy coinbase | Conflict 2 fully; conflict 1 only for coins moved in time | One more consensus height per network. Coins not moved in the period are stranded unless A's release or B's carve-out is added anyway. Changes PQ-D8 ("YUGEN: as today, plus Sapling withdraw-only") |
 | D. Let Yugen deposits take coinbase coins | A bundle deposit, or a verified leaf deposit, accepts a coinbase coin | Conflict 1 only | Named by the kogany map. Changes Yugen's deposit rules (N-D13); conflict 2 remains. Depends on V-5 |
-
-**The lead agent's proposal to weigh, not a decision:** option A. Reason: it is the only option
-that leaves Sapling truly withdraw-only and leaves no class of coin depending on an untested
-path. What it costs is stated in its row. **What would reverse the proposal:** V-5 showing the
-leaf path works and is acceptable for miners (then PQ-D5 can stand with no release); pools unable
-to meet step 2 before the wanted YUGEN height (then C); or the lead architect holding PQ-D5 as
-written (then B or C).
 
 ### 4.4 What step 2 changes for those who build coinbases
 
@@ -328,8 +389,8 @@ Step 2 is a rule on coinbase outputs. From the maps and the inventory, the produ
 | yolo, Sapling paired jobs | a Sapling miner is paid in full at a Sapling address | end: a Sapling payout is invalid | inventory §11 |
 | yolo, knowing the height | yolo holds no heights and no branch ID | needs a signal from the node (a template field or the call's error) to refuse a miner at authorization | inventory §11 |
 | The contract `docs/plans/beta3/getcoinbasetemplatefor.md` | §3.1 kinds, §5.1 outputs by kind, §7 error 8, §8.1 paths | those four sections change | inventory §11, §14 |
-| Yugen record run (prover pay) | provers are paid at their payee scripts; the payee script is not restricted to post-quantum in the code read | every value-carrying output must be post-quantum, so either payees are restricted or the rule names an exception (PQ-D11) | kogany map §3c; **not read on ycash6** (V-4) |
-| Development-fund outputs | mandates end at 2,275,000 (mainnet), 512,417 (fast testnet), 5 (regtest) | no mandated output conflicts after those heights; voluntary ones are PQ-D12. The ycash6 map infers a start-up rule: the step 2 height is not below the end of the mandate | kogany map row K83; ycash6 map §4e (inferred) |
+| Yugen record run (prover pay) | provers are paid at their payee scripts; the payee script is not restricted to post-quantum in the code read | any prover payout that is a coinbase output must be post-quantum, no exception (PQ-D11). Provers need post-quantum payout addresses before step 2; bundler and prover payout registration must accept them, and from step 2 require them | kogany map §3c; **not read on ycash6** (V-4 sizes the work) |
+| Development-fund outputs | mandates end at 2,275,000 (mainnet), 512,417 (fast testnet), 5 (regtest); most later mainnet blocks still pay the fund voluntarily (coinbase record §8 q.2) | a fund output in a coinbase must be post-quantum, no exception (PQ-D12). The fund needs a post-quantum payout address before step 2, or those payments stop. The ycash6 map infers a start-up rule: the step 2 height is not below the end of a mandate (V-13) | kogany map row K83; ycash6 map §4e (inferred) |
 | YED price tag | carried in the coinbase scriptSig, not in an output | untouched | ycash6 map §4c |
 | YED fee payees | outputs of MINT and other YED transactions, not of the coinbase | untouched | ycash6 map §4c; the inventory marks the same statement "not verified in the node"; not read on kogany (V-4) |
 | Miner recipes | pool and miner recipes validate an address by shape | accept post-quantum only | inventory §11, §12 |
@@ -338,7 +399,9 @@ Step 2 is a rule on coinbase outputs. From the maps and the inventory, the produ
 payouts as coinbase outputs; the ycash6 map's answer on coinbase producers covers the price tag
 and the fee payees and does not mention the record run, because Yugen was outside its phase. The
 coinbase record (§8 q.1) cites the Yugen node document for "plain outputs of an ordinary
-coinbase". Until V-4 reads the record run on both lines, PQ-D11 stays open.
+coinbase". PQ-D11 is decided whatever V-4 finds: a prover payout that is a coinbase output is bound
+by step 2. V-4 reads the record run on both lines to size the work (payee registration, the
+record format, templates).
 
 ## 5. Upgrade identity and schedule rules (PQ-D14, PQ-D23, PQ-D25, PQ-D26)
 
@@ -359,12 +422,12 @@ separate parameter and is read relative to PQREADY.
   the crate change and make two upgrades indistinguishable to a signer, which defeats a real
   slot; the ycash6 map says the borrowed ID "must not be the real ID" and recommends against an
   alias (§3, §7).
-- **Reason.** A real slot (PQ-D9) needs an ID of its own. `0x50515231` is the value the
+- **Reason.** A real slot (PQ-D9, decided) needs an ID of its own. `0x50515231` is the value the
   prototype's first build used; it is ASCII "PQR1".
 - **Still to check (N-0 acceptance).** That it collides with no Zcash or Ycash branch ID, no
   network magic and none of the shadow IDs (Y6-T0). The plan has not run that check.
-- **What would reverse it.** A collision; or the lead architect deciding for shape 1 everywhere
-  (§7), in which case no ID is ever in force and the choice is cosmetic.
+- **What would reverse it.** A collision; or PQ-D9 being reversed to shape 1 everywhere
+  (§7.5), in which case no ID is ever in force and the choice is cosmetic.
 
 **F1 as an ordering constraint.** With an ID unknown to Rust, `getblocktemplate` fails at the
 first PQREADY-only height ("Unknown consensus branch ID"): the coinbase builder and the history
@@ -460,7 +523,8 @@ N-0 after the decision.
 | R-13 | **The mining rule and its grace period.** The end rule is that a coinbase may pay only post-quantum addresses. Step 1 (at its own height: PQREADY's on a network that activates PQREADY in the future, above the tip on a chain where Vault is already active) allows it and exempts it from forced shielding; step 2 (a separately set, later height) requires it; the span between is the grace period. The two heights are separate consensus parameters per network, and a network with no step 2 height never enforces step 2. On every existing testnet, the fast testnet above all, the step 2 height is set above the chain's tip, so every block already mined (legacy, Sapling and post-quantum coinbase, and post-quantum coinbase that was shielded under the old rule) stays valid and the chain validates from genesis with a reindex on all three node lines. Step 1 only loosens a rule and invalidates no past block (PQ-D22) |
 | R-4 | The coinbase rule calls one registry predicate and one list of eligible shapes. The predicate is the same on all three node lines |
 | R-5 | With PQREADY, VAULT and YUGEN all active, the chain accepts and refuses the same blocks as `upgrade/yugen` does today, except for the differences this plan names (coinbase steps, Sapling withdraw-only, "not armed") |
-| R-6 | No coin is stranded by the combination of the coinbase rules and Sapling withdraw-only (PQ-D13) |
+| R-6 | No coin is stranded by the combination of the coinbase rules and Sapling withdraw-only: on every network the withdraw-only height is at or above the step 2 height, and from step 2 no coinbase coin needs a shielded hop (PQ-D13) |
+| R-16 | At step 2 every value-carrying coinbase output is post-quantum, with no exceptions: the miner payout, any prover fee payout that is a coinbase output, any development-fund payment (PQ-D11, PQ-D12) |
 | R-7 | One change on every node line: ycash-dd, ycash6 and kogany, with `librustzcash6` and the common fork in the same change set where they implement the layer (§9) |
 | R-8 | Every consensus change passes the consensus review gate (§9) |
 | R-9 | A miner who finds a block is rewarded in full, at any address kind valid at that height. No rule in this plan lets a pool pay less |
@@ -470,9 +534,9 @@ N-0 after the decision.
 | R-14 | Every signer follows the node's next-block branch ID (`getblockchaininfo.consensus.nextblock`, or `nextBlockBranchId` from lightwalletd) and never a compiled constant (F4) |
 | R-15 | The three node lines report the same schedule for the same network: the same branch ID in force at every height and the same `upgrades` listing (PQ-D27) |
 
-## 7. The activation shape (PQ-D9, proposed)
+## 7. The activation shape (PQ-D9, decided)
 
-**Proposal (the lead agent, 2026-12-12, awaiting the lead architect).** Build PQREADY as a real
+**Decided by the lead architect, 2026-12-12** (proposed by the lead agent the same day). Build PQREADY as a real
 slot: its own branch ID, its own height, its own script flag, its own start-up rules. Mainnet may
 then activate the three upgrades one after the other. On the existing fast testnet, set the
 PQREADY height to 510,400, the recorded Vault height. No testnet is reset or re-mined.
@@ -483,7 +547,7 @@ PQREADY height to 510,400, the recorded Vault height. No testnet is reset or re-
 |---|---|
 | **Shape 1 everywhere** | PQREADY and VAULT always share a height. PQREADY's ID is never in force on any network |
 | **Shape 2 everywhere** | Three distinct heights on every network. The fast testnet is reset or replaced |
-| **Proposed: a real slot in the code, shape 1 on the existing fast testnet** | The code supports both shapes. Mainnet's heights are set later by the gate-passing release and may differ. The fast testnet takes the only height that keeps its chain. The slow and legacy profiles and mainnet have no Vault height and are free |
+| **Decided: a real slot in the code, shape 1 on the existing fast testnet** | The code supports both shapes. Mainnet's heights are set later by the gate-passing release and may differ. The fast testnet takes the only height that keeps its chain. The slow and legacy profiles and mainnet have no Vault height and are free |
 
 ### 7.2 Evidence
 
@@ -522,7 +586,7 @@ All from the ycash6 regtest prototype (ycash6 map §5; two nodes; logs under
 
 | What | Why it matters | Task |
 |---|---|---|
-| The real fast-testnet chain. Q1 was shown on regtest, not by syncing testnet data | The proposal rests on that chain staying valid | T-5, V-1 |
+| The real fast-testnet chain. Q1 was shown on regtest, not by syncing testnet data | The decision rests on that chain staying valid | T-5, V-1 |
 | Yugen transactions. The Yugen run mined empty blocks, with a verifier binary older than the tip's pins | The fast testnet has Yugen transactions since 513,488 | V-2 |
 | kogany's one-block epoch, and a new history-tree epoch in general. Inferred from the code; nothing was built or run on kogany | Shape 2 on a network with all three lines | V-3 |
 | Falcon spends, `TX_PQCHANNEL` spends and any YED transaction under the split | The prototype used SLH-DSA and `TX_PQPKH` only | V-10 |
@@ -534,12 +598,12 @@ All from the ycash6 regtest prototype (ycash6 map §5; two nodes; logs under
 | # | Criterion | Answer |
 |---|---|---|
 | 1 | Are the existing testnet chains still valid block for block under shape 1? | Yes on regtest (Q1). On the fast testnet: expected by all three reports, not yet run (T-5). The slow and legacy profiles have no Vault height, so the question does not arise there |
-| 2 | Does shape 1 leave a PQREADY-only rule untested on a public network? | Yes on the fast testnet: the PQREADY-only epoch is never seen there. Regtest and the devnet cover it (T-1, T-2); the slow profile or a new network can show it in public later. This is what the proposal gives up |
+| 2 | Does shape 1 leave a PQREADY-only rule untested on a public network? | Yes on the fast testnet: the PQREADY-only epoch is never seen there. Regtest and the devnet cover it (T-1, T-2); the slow profile or a new network can show it in public later. This is what the decision gives up |
 | 3 | What does each shape cost operators and users? | Shape 1 on the fast testnet: no reset, no resync, no new snapshot bundle; no client release is needed to keep signing (inventory §3 item 1). Shape 2 there: a reset or a new network. Under both, the coinbase rule costs the same (inventory §3 item 6) |
-| 4 | Which shape matches mainnet? | The proposal lets mainnet take distinct heights. A lead architect decision at height-setting time (G-4) |
+| 4 | Which shape matches mainnet? | The decision lets mainnet take distinct heights. A lead architect decision at height-setting time (G-4) |
 | 5 | Can clients tell the upgrades apart at one shared height? | They do not need to: nothing is signed under the PQREADY ID there. ycashd lists both entries in `upgrades`; kogany omits a collapsed one. The lines must agree (PQ-D27, V-6) |
 | 6 | Does kogany allow two upgrades at one height? | Not as two entries: its schedule holds one upgrade per height. It needs the fallback helper (kogany map §1, rows K5, K7, K20), as Vault collapsed into Yugen has today |
-| 7 | Where does the step 2 height sit? | Open (PQ-D10); §4.3 records why its order against YUGEN matters |
+| 7 | Where does the step 2 height sit? | The number is open (PQ-D10); its order is decided: never above the Sapling-withdraw-only height (§4.3) |
 
 ### 7.5 Trade-offs, reason, and what would reverse it
 
@@ -555,7 +619,8 @@ All from the ycash6 regtest prototype (ycash6 map §5; two nodes; logs under
   crate changes lose their urgency but stay correct).
 
 **The two coinbase heights are a separate matter** (PQ-D22): always two parameters per network.
-On the fast testnet PQREADY's height is in the past, so step 1 gets a height above the tip there
+On the fast testnet PQREADY's height is in the past, so step 1 gets a height above the tip there,
+as do step 2 and Sapling withdraw-only when they are set (§4.3)
 (ycash6 map §4e, risk 3; kogany map §6 risk 2): a relaxation applying from a past height would
 fork off binaries already running on that network at the first exempt spend.
 
@@ -567,7 +632,7 @@ names the report tasks it absorbs, so a reviewer can trace it back.
 ### 8.0 Dependency order
 
 ```
-D-0 (PQ-D9, PQ-D14, PQ-D23..PQ-D25)
+D-0 (PQ-D9 decided; PQ-D14, PQ-D23..PQ-D25 proposed)
   └─ N-0 shared constants record
        └─ N-1a crates know the ID (librustzcash6, zakura-common-ycash)      ← F1
             └─ re-pins (ycash6 Cargo.toml, kogany [patch.crates-io])
@@ -576,9 +641,9 @@ D-0 (PQ-D9, PQ-D14, PQ-D23..PQ-D25)
                            ├─ N-8 chain parameters, release tooling ── T-5 ── X-1
                            ├─ N-3 step 1   (needs PQ-D18)
                            │    └─ N-7 wallet and mining RPCs
-                           │         └─ N-4 step 2   (needs PQ-D10, PQ-D11, PQ-D12, a PQ miner address)
+                           │         └─ N-4 step 2   (needs V-4, PQ payout addresses for miner, provers, fund)
                            ├─ N-5 VAULT      (needs PQ-D19)
-                           └─ N-6 YUGEN      (needs PQ-D13, M-4, V-4, V-5; and N-4 if option A of §4.3)
+                           └─ N-6 YUGEN      (needs N-4, M-4, V-4: withdraw-only is ordered after step 2)
 C-1 signers: after N-1a (the librustzcash6 re-pin).  C-1 yolo: after N-7's contract change.
 T-1 runs with every N chunk.  W-2 follows the decisions, not the code.
 ```
@@ -614,7 +679,8 @@ inventory §4; no chunk is done until all three lines carry it (§9).
 
 - **B-1 Cut `upgrade/pqready`** (small). From `upgrade/yugen` in each repository that has one;
   ycash-dd from `origin/upgrade/vault` (PQ-D15, proposed). Local branches exist, unpushed, in
-  ycash6 (`f1585c409`), kogany (`0fd9a4e87`) and `zakura-common-ycash` (`2747b184`).
+  ycash6 (`f1585c409`), kogany (`0fd9a4e87`) and `zakura-common-ycash` (`2747b184`). By PQ-D21
+  nothing is pushed until the slot work (N-1, N-2) has two reviews and passing tests.
   *Acceptance:* the branch exists in each repository that needs a change, at a recorded commit;
   `repos.yaml` and `make status` are changed only when the lead architect moves the branches of
   record (W-1); `upgrade/vault` and `upgrade/yugen` are untouched.
@@ -630,7 +696,7 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
   profile's; the upgrade's name in configuration and RPC (the prototype printed `PQReady`); its
   minimum peer protocol version (PQ-D26); the PQ script flag bit (the prototype used bit 13; the
   common fork takes the bit the C++ lines pick); the regtest rule (PQ-D23) and the `-nuparams`
-  back-fill position; the names of the step 1 and step 2 height parameters (the ycash6 map
+  back-fill position; the names of the step 1, step 2 and Sapling-withdraw-only height parameters (the ycash6 map
   suggests `nPQCoinbaseOnlyHeight` for step 2); the reject strings of the three new rules (step
   1, step 2, withdraw-only); what `upgrades` lists at a shared height (PQ-D27).
   *Acceptance:* the record exists in this directory; the ID passes the collision check of §5.1;
@@ -707,14 +773,19 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
   the consensus half of Y6-T7; KG-T7.
   A height parameter that is not an upgrade (no branch ID, no epoch), plumbed like
   `pqFalconHeight`; one check on the coinbase (ycash6: the coinbase section of
-  `ContextualCheckTransaction`; kogany: beside `subsidy_is_valid`). No new state and no spend-side
-  branch: a legacy coinbase coin with value can only have been created below the height (both
-  maps).
+  `ContextualCheckTransaction`; kogany: beside `subsidy_is_valid`). No new state. The maps designed
+  step 2 with no spend-side branch, under the earlier wording of PQ-D5; the amended rule adds
+  one: from the step 2 height the shielding test no longer applies to any coinbase coin
+  (PQ-D13). No exception list: the miner payout, record-run prover payouts and fund payments are
+  all bound (PQ-D11, PQ-D12).
   *Acceptance:* from the height, a coinbase with a value-carrying legacy output, or with a
   Sapling output, is refused; one with post-quantum outputs and zero-value data outputs is
-  accepted; a YED price tag, v1 and v2, still validates after it; a coinbase coin created below
-  the height obeys the spend rule PQ-D13 leaves it with; PQ-D11 and PQ-D12 are implemented as
-  decided, each with a test, the record run included; the height is a consensus parameter of its
+  accepted; a YED price tag, v1 and v2, still validates after it; a mature legacy coinbase
+  coin created below the height cannot be spent to a transparent output at the block before the
+  height and can from the height on, on a network with the shielding rule on; a coinbase whose
+  record run pays a prover at a legacy or Sapling payee is refused from the height, and so is
+  one with a legacy fund output, each with a test (PQ-D11, PQ-D12); payout registration for
+  bundlers and provers accepts post-quantum payees before the height and requires them from it; the height is a consensus parameter of its
   own on each network; a network with it unset never enforces step 2, at any height (tested);
   the start-up refusals for the height are as S-1 states them (revision 1 says "at or below
   PQREADY's height is refused"; the kogany map says "at or above PQREADY"; with a step 1 height
@@ -735,22 +806,27 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
 
 - **N-6 YUGEN after VAULT** (medium; ycash6 not yet mapped, M-4). Absorbs Y6-T10; KG-T8.
   Yugen's own gates need no edit for the new slot (both maps). The new rule is Sapling
-  withdraw-only: on kogany one check beside the Sprout one, keyed on Yugen being active, with a
+  withdraw-only, keyed on its own height parameter (the kogany map placed it on "Yugen is
+  active"; PQ-D13 gives it a height of its own): on kogany one check beside the Sprout one, with a
   new error, its ycashd reject string and a peer-penalty class (kogany map §3d); upstream's form
   is the reference (a non-negative Sapling balance, and no Sapling outputs in a coinbase).
-  *Acceptance:* does not open before PQ-D13 has a decision record and M-4, V-4 and V-5 are done;
-  the Yugen suites pass with all three active; from the YUGEN height a transaction that adds
-  value to Sapling is refused with the same reason on both lines, and Sapling spends,
-  withdrawals and Sapling-to-Yugen movement pass; the PQ-D13 resolution has its own vectors; the
-  stranding test passes on ycash6 and kogany: a legacy coinbase coin created before step 2 is
-  moved to a spendable form after YUGEN on a network with the shielding rule on; consensus
-  review gate. ycash-dd has no Yugen and no part in this chunk.
+  *Acceptance:* does not open before PQ-D13's decision record is written and M-4 and V-4 are
+  done; the Yugen suites pass with all three active; the withdraw-only height is a consensus
+  parameter of its own on each network; a schedule with it below the step 2 height, or with it
+  set and step 2 unset, is refused at start-up (and below the Yugen height, if S-1 confirms
+  that reading); between the Yugen height and the withdraw-only height a Sapling deposit is
+  still accepted; from the withdraw-only height a transaction that adds value to Sapling is
+  refused with the same reason on both lines, and Sapling spends, withdrawals and
+  Sapling-to-Yugen movement pass; the stranding test passes on ycash6 and kogany: a legacy
+  coinbase coin created before step 2 is spent to a transparent output after the withdraw-only
+  height, on a network with the shielding rule on; consensus review gate. ycash-dd has no Yugen and no part in this chunk.
 
 - **N-7 Mining RPCs and the node wallet** (large). Absorbs the miner half of Y6-T7, the wallet
   half of Y6-T5, KG-T7's template part, KG-T9; inventory §4 wallet rows.
   The eight wallet and vault-RPC sites that assume one network-wide answer to "must coinbase be
   shielded" take the per-coin test (ycash6 map §4d); `z_shieldcoinbase`, the balance split and
-  the refusal texts of the beta3 and beta4 work relax with step 1; `-mineraddress`, the built-in
+  the refusal texts of the beta3 and beta4 work relax with step 1, and from step 2 the shielding rule binds no coin at all (PQ-D13), which the
+  same sites must follow; `-mineraddress`, the built-in
   miner, `generate` and `getblocktemplate` pay a post-quantum address; `getcoinbasetemplatefor`
   refuses a kind the height no longer allows; the node gives a pool a signal for step 2 (§4.4);
   the `rpcversion` step (PQ-D16).
@@ -764,8 +840,8 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
 
 - **N-8 Chain parameters and release tooling** (medium). Absorbs Y6-T8; kogany map rows K11,
   K32, T25; inventory §4 (chain parameters, release guard) and §13 (release train).
-  Heights per network (mainnet unset; fast testnet PQREADY 510,400, step 1 above the tip, step 2
-  unset; slow and legacy unset); the protocol-version value (PQ-D26); the release guard rules
+  Heights per network (mainnet unset; fast testnet PQREADY 510,400, with step 1, step 2 and Sapling withdraw-only each
+  above the tip when set and unset until then; slow and legacy unset); the protocol-version value (PQ-D26); the release guard rules
   gain PQREADY (set or unset together with Vault's rules, never above Vault); the ceremony,
   profile and container entry files; the release train's `testnet:` keys and its rule "a Vault
   height needs a PQREADY height at or below it".
@@ -775,7 +851,7 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
 
 ### C. Clients
 
-- **C-1 Clients.** The proposal (PQ-D9) means clients keep working on the fast testnet with no
+- **C-1 Clients.** PQ-D9 means clients keep working on the fast testnet with no
   change, and must be ready for distinct heights before any network uses them. So each row's
   work is the inventory's "one after the other" column, and none of it blocks the fast-testnet
   migration except where a row says so.
@@ -826,8 +902,8 @@ silently; the chunk named in "Blocks" does not close before it.
 | V-1 | The real fast-testnet chain validates under PQREADY = 510,400 | Q1 ran on regtest only (ycash6 map §9) | T-5 passes on all three lines | X-1, PQ-D9 |
 | V-2 | Yugen transactions under the three-slot schedule | The Yugen run had empty blocks and an older verifier (ycash6 map §3, §9) | A regtest chain with deposits and Yugen transfers, mined by the unchanged binary, reindexes to the same tip and state under the split, with the tip's verifier | N-6, X-1 |
 | V-3 | kogany's one-block epoch and new history-tree epoch | Inferred, not run (kogany map §3b, §7) | PQREADY at h, Vault at h+1 and at h+10 on kogany regtest: blocks build, sync, and survive a restart; the block commitments match ycashd's on the same chain | N-1 |
-| V-4 | Are prover payouts coinbase outputs, and are payees restricted to post-quantum, on each line | The kogany map says coinbase outputs, unrestricted; the ycash6 map did not read the record run; the coinbase record cites the Yugen node document | The record run read on ycash6 and kogany with `file:line`; one statement both lines agree on; the same for "fee payees are not coinbase outputs" on kogany | PQ-D11, N-4, N-6 |
-| V-5 | Does a Yugen leaf deposit accept a coinbase coin under the shielding rule | The node document says yes; no test exists; kogany did not read it (kogany map §3d, §7) | A regtest test on ycash6 and kogany with the shielding rule on, passing or failing with a stated reason | PQ-D13, N-6 |
+| V-4 | Are prover payouts coinbase outputs, and how are payees registered, on each line. **Scope is decided (PQ-D11); this sizes the work** | The kogany map says coinbase outputs, unrestricted; the ycash6 map did not read the record run; the coinbase record cites the Yugen node document | The record run and payee registration read on ycash6 and kogany with `file:line`; one statement both lines agree on; the list of changes needed for post-quantum payees; the same for "fee payees are not coinbase outputs" on kogany | N-4, N-6 |
+| V-5 | Does a Yugen leaf deposit accept a coinbase coin under the shielding rule. **No longer decides anything** (PQ-D13 removes the dependency); kept so the documented path is either tested or its claim corrected | The node document says yes; no test exists; kogany did not read it (kogany map §3d, §7) | A regtest test on ycash6 and kogany with the shielding rule on, or the document corrected | nothing |
 | V-6 | `getblockchaininfo.upgrades` at a shared height, and the fast-testnet schedule, on all three lines | ycashd lists both entries (Q1 log); kogany omits a collapsed upgrade; the kogany map did not check ycashd (kogany map §3e, §4 item 2) | The outputs compared on one regtest schedule and on the fast testnet; a decision for PQ-D27; clients that read `upgrades` by ID checked against it | N-0, N-1 |
 | V-7 | What a node in a PQREADY-only epoch answers to `yed_getinfo` | lightwalletd registers the service that carries the next-block ID only when the node answers it; x402 reads the Falcon height from it (inventory §3 item 3, §8, §9) | The answer on each line; if it is an error, light clients get the next-block ID and the Falcon height another way, by a decision | C-1 |
 | V-8 | yolo's fixed `--payout` path accepts a post-quantum script today | Marked "not verified" (inventory §11) | A regtest run | C-1 |
@@ -851,11 +927,10 @@ silently; the chunk named in "Blocks" does not close before it.
   recorded mixed-shape chains get a second recording with PQREADY below Vault (row T11); the
   lint rules that name the branch-ID literals learn the new one (row K80; inventory §5).
   *Acceptance:* the matrix runs on all three lines; a shared vector file is consumed by all
-  three; every functional run fails on a skipped test; the leaf deposit of a coinbase coin under
-  the shielding rule has a test on ycash6 and kogany (V-5); the scripts in the cross-line
+  three; every functional run fails on a skipped test; the stranding test of N-6 runs on ycash6 and kogany; the scripts in the cross-line
   manifest stay byte-identical on both C++ lines, so harness changes land on both in one change
   set (ycash6 map risk 7); a mixed regtest network of ycashd and koganyd follows one chain
-  through PQREADY, Vault, step 1, step 2 and Yugen at separate heights and at shared heights.
+  through PQREADY, Vault, step 1, step 2, Yugen and Sapling withdraw-only at separate heights and at shared heights.
 - **T-2 Devnet and qualification harness** (medium). The devnet activates the three upgrades in
   either shape of §7; the harness in the workspace `qualify/` covers `upgrade/pqready`.
   *Acceptance:* one command brings up a network in each shape; the role walk mines to each
@@ -871,15 +946,20 @@ silently; the chunk named in "Blocks" does not close before it.
   *Acceptance:* `upgrade/pqready` has the tiers `upgrade/yugen` has; the consensus-delta report
   prints for it; no job waits or polls on a billed runner.
 
-- **T-5 Full reindex of the fast-testnet chain** (small). With PQREADY active
-  where PQ-D9 puts it and the step 2 height set above the tip, the existing fast-testnet chain
-  is validated from genesis.
+- **T-5 Full reindex of the fast-testnet chain** (small). With PQREADY at
+  510,400 (PQ-D9) and the three later heights (step 1, step 2, Sapling withdraw-only) set above
+  the tip, the existing fast-testnet chain is validated from genesis.
   *Acceptance:* a full reindex of the fast-testnet chain passes on ycash-dd, ycash6 and kogany
   and ends at the same tip hash on all three; the chain used contains legacy, Sapling and
-  post-quantum coinbases and at least one post-quantum coinbase coin shielded under the old
-  rule, each named by height in the result; the same run with the step 2 height unset passes;
+  post-quantum coinbases, at least one post-quantum coinbase coin shielded under the old rule, a
+  Sapling deposit made after the Yugen activation and a prover payout, each named by height in
+  the result; the same run with the three heights unset passes;
   the same is done for each other existing testnet before it migrates. The run is niced and
   local, not on a billed runner.
+  *Not reconciled:* ycash-dd carries no Yugen, and the fast testnet has Yugen active from
+  513,488. "All three node lines" can hold for ycash-dd only up to the block before that height
+  unless ycash-dd gains Yugen. The lead architect's criterion is recorded as given; how ycash-dd
+  meets it needs a ruling.
 
 ### W. Workspace documents
 
@@ -931,11 +1011,12 @@ silently; the chunk named in "Blocks" does not close before it.
 
 ### X. Testnet migration
 
-- **X-1 Testnets** (medium under the PQ-D9 proposal: no reset). The public testnets move to
+- **X-1 Testnets** (medium: no reset, PQ-D9). The public testnets move to
   `upgrade/pqready` binaries. On the fast testnet PQREADY is 510,400, the step 1 height is set
   above the tip at the time and announced, and step 2 is unset. The fast testnet already has
-  YUGEN active, so the conflicts of §4.3 are live there once withdraw-only ships: the runbook
-  says what that network does under the PQ-D13 decision.
+  YUGEN active; under PQ-D13 its Sapling-withdraw-only height is a parameter of its own, unset
+  at the migration and later set above the tip and never below step 2, so no mined block is
+  affected.
   *Acceptance:* a written runbook before any node is touched; on each existing testnet the
   step 2 height, when it is set, is above that chain's tip at the time, and T-5 has passed for
   that chain; every node line stays in
@@ -951,8 +1032,8 @@ silently; the chunk named in "Blocks" does not close before it.
   *Acceptance:* a plain, positive note for miners and pools (what changes at step 1: nothing
   unless they choose; what changes at step 2; how to make a post-quantum payout address; what
   a spend costs, from T-3); a record of which operators were reached and what each needs,
-  without naming any operator in a public repository unless they agree; the open questions of
-  the coinbase record that touch pools (PQ-D11, PQ-D12, input cost) are answered with their
+  without naming any operator in a public repository unless they agree; provers and the development fund are told they need post-quantum payout addresses before
+  step 2 (PQ-D11, PQ-D12); the input-cost question of the coinbase record is answered with their
   input; the result is an input to the step 2 gate.
 
 ## 9. Review and the shared-defect rule
@@ -997,10 +1078,11 @@ vault line.
 | G-5 | An external review of the post-quantum signature integration, findings closed or accepted in writing by the lead architect | PQREADY |
 | G-6 | Node operators and the listed exchanges have upgraded, to the adoption bar the vault plan uses | each |
 | G-7 | The vault line's own gates (the upgrade plan and the hardening plan) | VAULT and arming |
-| G-8 | Yugen's own gates, and the PQ-D13 stranding test green on ycash6 and kogany | YUGEN |
+| G-8 | Yugen's own gates | YUGEN |
+| G-13 | The step 2 height is set and is at or below the withdraw-only height; the stranding test (N-6) is green on ycash6 and kogany | Sapling withdraw-only |
 | G-9 | Pool outreach (P-1) done; operators mining a stated share of recent blocks have confirmed they can pay to and spend from post-quantum addresses; T-3 shows ordinary payouts are practical | step 2 |
 | G-12 | The step 2 height is above the tip of the network it is set on, and the grace period it leaves is the one agreed with pools (P-1) | step 2 |
-| G-10 | PQ-D11 and PQ-D12 decided and implemented; a post-quantum address exists for every party a step 2 coinbase must still be able to pay | step 2 |
+| G-10 | PQ-D11 and PQ-D12 implemented; a post-quantum payout address exists for every party a step 2 coinbase pays: miners, provers and the fund; bundler and prover payout registration accepts post-quantum payees | step 2 |
 | G-11 | Release notes and the miner note are final, plain and positive; no page says or implies that Sapling is unsafe today | each |
 
 The share in G-9 and the adoption bar in G-6 are numbers the lead architect sets (PQ-D10,
@@ -1014,7 +1096,8 @@ PQ-D17).
 | The three lines disagree at a boundary | One change set per rule; shared vectors; parity tests on merged tips |
 | An upstream Zakura sync restores shield-first for post-quantum coinbase in kogany | PQ-D20; a parity test that fails if it happens |
 | Step 2 is set before pools can follow, or at a height that cuts off mined blocks | G-9, G-12; the height is unset by default, unset means never enforced, and the release workflow refuses to invent it; T-5 |
-| Coins stranded between the coinbase rules and Sapling withdraw-only | PQ-D13 blocks N-6; G-8 |
+| Coins stranded between the coinbase rules and Sapling withdraw-only | PQ-D13: the ordering of heights is a start-up refusal on every line; G-13 |
+| A prover or the fund has no post-quantum payout address when step 2 arrives | PQ-D11, PQ-D12: no exception exists, so the payment would stop or the block would be invalid; G-10; P-1 covers provers and the fund as well as pools |
 | Existing testnets fork or stall during migration | X-1 runbook; tip-hash checks per line |
 | The maps find a dependency that makes a clean PQREADY-only node expensive | They did not: the split is mechanical in the node apart from the coinbase rule (ycash6 map §1). The crate forks are the one hard ordering constraint (F1) |
 | The fast testnet is given a PQREADY height other than 510,400 | F2: any other value splits the chain at once. N-8 pins it in a parameter test on each line; T-5 before X-1 |
@@ -1022,7 +1105,7 @@ PQ-D17).
 | Same-height semantics differ between the C++ lines and kogany | N-0 fixes them in writing; V-6; the mixed-network parity test in T-1 |
 | A production flag set is missed when `OP_CHECKPQSIG` gets its own flag | The implementation does not accept either flag as the prototype did; the BOTH-class list in the ycash6 map Appendix A is the checklist; N-2's signing tests |
 | Step 2 silently breaks a coinbase producer (record-run payees, a pool on legacy or Sapling payouts, the node's own miner) | §4.4; V-4; N-7; G-9, G-10 |
-| Wave 1 is built to proposals the lead architect has not taken | Local branches only, nothing pushed; the affected values are constants named in N-0 |
+| Wave 1 is built partly to proposals the lead architect has not taken (PQ-D14, PQ-D23..PQ-D25) | Local branches only, nothing pushed until two reviews and passing tests (PQ-D21); the affected values are constants named in N-0 |
 
 ## 12. Inputs and references
 
@@ -1045,11 +1128,11 @@ Listed so that no difference is settled by silence. Each has a task or a decisio
 
 | # | Point | What each report says | Handling |
 |---|---|---|---|
-| 1 | Are prover payouts coinbase outputs? | kogany map §3c: yes, at payee scripts not restricted to post-quantum. ycash6 map §4c: covers the price tag and the fee payees only; the record run was not read. Inventory §11: "fee payees are not coinbase outputs", marked not verified in the node | V-4; PQ-D11 stays open |
+| 1 | Are prover payouts coinbase outputs? | kogany map §3c: yes, at payee scripts not restricted to post-quantum. ycash6 map §4c: covers the price tag and the fee payees only; the record run was not read. Inventory §11: "fee payees are not coinbase outputs", marked not verified in the node | V-4, to size the work; PQ-D11 is decided (no exception) |
 | 2 | `upgrades` at a shared height | ycash6 map §5.1: ycashd lists both PQREADY and Vault. kogany map §3e: kogany omits a collapsed upgrade, and "whether ycashd lists it was not checked". Inventory §1: same height is safe for clients only if the nodes keep reporting the Vault entry with the same height | V-6; PQ-D27; R-15 |
 | 3 | "Vault set, PQREADY unset" | kogany map §4 item 3: under the fallback it means PQREADY at Vault's height, on every network. ycash6 map Y6-T2: decide between back-fill on regtest and refusal. Inventory §3 item 5: a node design choice | PQ-D23 (proposed): implied on regtest, refused elsewhere; kogany refuses where the configuration is read |
 | 4 | Step 1's gate | kogany map §3c and KG-T6: "from PQREADY". ycash6 map §4e and Y6-T5: a step 1 height parameter. kogany map §6 risk 2 names the same hazard without choosing | PQ-D22 (decided): own height; N-3 "Reconciled" |
-| 5 | Can a legacy coinbase coin reach Yugen? | kogany map §3d: bundle deposits refuse coinbase coins, the leaf path was not read, so the coin is unspendable from YUGEN unless carved out. Coinbase record §2 (from the ycash6 node document): coinbase coins deposit by a leaf. ycash6 map: withdraw-only not mapped | V-5; M-4; PQ-D13 open |
+| 5 | Can a legacy coinbase coin reach Yugen? | kogany map §3d: bundle deposits refuse coinbase coins, the leaf path was not read, so the coin is unspendable from YUGEN unless carved out. Coinbase record §2 (from the ycash6 node document): coinbase coins deposit by a leaf. ycash6 map: withdraw-only not mapped | No longer decides anything: PQ-D13 removes the dependency on any deposit path. V-5 and M-4 remain as tasks |
 | 6 | Do the clients sign with a compiled Vault ID? | ycash6 map F4: expected in YEW, x402 and hawkeye (inferred, not read). Inventory §6..§10 (read): true for the YEW core; not for yewd, hawkeye or the x402 TypeScript and Python paths | The inventory is the authority; C-1 table |
 | 7 | Is an `rpcversion` step due? | ycash6 map §4d: inferred yes, by the precedent of version 10. Inventory §9, §10: "only if the split bumps". kogany map row K73: move with the C++ lines | PQ-D16 open |
 | 8 | Peer protocol version | ycash6 map §4d: inferred, the version should rise per upgrade. Inventory §4: "decide which upgrade owns 270200". kogany map row K62: needs ycashd's value | PQ-D26 open; V-14 |
@@ -1058,7 +1141,7 @@ Listed so that no difference is settled by silence. Each has a task or a decisio
 | 11 | The crate a wallet needs | kogany map §3e: yew converts the ID with `librustzcash6`, not the common fork. Inventory §6, §7: the same. ycash6 map risk 1: names `librustzcash6` first | Agreement; both crates in N-1a |
 | 12 | The scope of "nothing was run" | The ycash6 map rests on regtest runs for Q1 and Q2 and on code for the rest; the kogany map and the inventory ran nothing | §7.3; V-1..V-3, V-10, V-11 |
 
-## 14. What revision 2 could not fill
+## 14. What revisions 2 and 3 could not fill or reconcile
 
 - **N-6 on ycash6.** The ycash6 map did not map Sapling withdraw-only (Y6-T10). M-4 is the task.
 - **N-5's "not armed" part.** It has no size until PQ-D19 says what "armed" means.
@@ -1067,3 +1150,6 @@ Listed so that no difference is settled by silence. Each has a task or a decisio
 - **The minimum gap between two activation heights** on a public network: S-1.
 - **wyec** was not read by the inventory. The common fork was not read by the inventory either,
   and is covered by the kogany map.
+- **T-5 on ycash-dd.** The acceptance criterion names all three node lines; ycash-dd has no
+  Yugen and the fast testnet has Yugen from 513,488 (noted under T-5).
+- **Withdraw-only below the Yugen height.** Read as not allowed; S-1 confirms (§4.3).

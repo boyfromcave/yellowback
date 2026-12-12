@@ -1,7 +1,7 @@
 # Decision record: mining rewards move to post-quantum transparent addresses, in two steps
 
-**Decisions PQ-D3..PQ-D6 and PQ-D22 of the [PQREADY plan](pqready-plan.md). Taken by the Yellowback lead
-architect, 2026-12-12.** Written for the Ycash developers and the reviewers of the consensus
+**Decisions PQ-D3..PQ-D6, PQ-D11, PQ-D12 and PQ-D22 of the [PQREADY plan](pqready-plan.md). Taken by the
+Yellowback lead architect, 2026-12-12; amended the same day (§1.2).** Written for the Ycash developers and the reviewers of the consensus
 change. It records the decision, the options that were weighed, the evidence, what is given up,
 what is still open and what would reverse it. It is not the specification: the byte-level rule is
 written in the PQREADY specification (plan chunk S-1) and reviewed at the consensus review gate.
@@ -19,15 +19,20 @@ height, requires it. The span between the two heights is the **grace period**.
 1. **No mining to Yugen will be built.** Not a Yugen destination in `z_shieldcoinbase`, not a
    Yugen coinbase, and not a requirement of any upgrade. (PQ-D3)
 2. **Coinbase moves to post-quantum transparent addresses in two steps.**
-   - **Step 1, at PQREADY activation (allow).** A coinbase output paid to the post-quantum
+   - **Step 1, at the step-1 height (own parameter per network; PQREADY activation where none
+     is already active) (allow).** A coinbase output paid to the post-quantum
      pay-to-key-hash script, with any registered signature scheme, is valid, and a coin created
      by such an output is **exempt from the rule that coinbase must be shielded before it is
      spent**. Coinbase maturity (100 blocks) is unchanged. Legacy transparent coinbase and Sapling
      coinbase stay valid and stay under today's rule. (PQ-D4)
    - **Step 2, at a later, separately set height (require).** Every value-carrying coinbase
      output must be such a post-quantum output. Sapling coinbase ends. Zero-value data outputs
-     (the Yellowback coinbase price tags) stay allowed. Coinbase created before the step 2 height
-     keeps the old rule: it is shielded before it is spent. (PQ-D5)
+     (the Yellowback coinbase price tags) stay allowed. There are **no exceptions**: the
+     miner payout, any prover fee payout that is a coinbase output, and any voluntary
+     development-fund payment are all bound (PQ-D11, PQ-D12). Coinbase created before the step 2
+     height keeps the old rule until that height; **from step 2, earlier coinbase that is still
+     unspent is released from forced shielding** and spends like any transparent coin once
+     mature. (PQ-D5 as amended, §1.2)
 3. **The rule names the scheme registry and a short list of script shapes, not schemes.** A newly
    registered signature scheme qualifies without a change to the coinbase rule. A new script
    shape becomes coinbase-eligible only by being added to the list of coinbase-eligible shapes in
@@ -46,8 +51,9 @@ height, requires it. The span between the two heights is the **grace period**.
   coinbase coin spent to a transparent output). Every block and transaction valid before it is
   valid after it. That includes post-quantum coinbase coins that were shielded under the old
   rule: shielding stays allowed, it is only no longer required for them.
-- **Step 2 tightens a rule, and only from its height.** Blocks below the height are not
-  examined by it. With the height above the tip, the legacy, Sapling and post-quantum coinbases
+- **Step 2 tightens one rule and loosens another, and only from its height.** It tightens what a
+  coinbase may pay; it releases earlier coinbase from forced shielding, which can make no past
+  block invalid. Blocks below the height are not examined by it. With the height above the tip, the legacy, Sapling and post-quantum coinbases
   already on a chain all stay valid, and the chain validates from genesis.
 - This statement is about the coinbase rule. Whether the *signature* rules keep an existing
   testnet valid when PQREADY and VAULT share a height or follow one another is a separate, open
@@ -55,6 +61,24 @@ height, requires it. The span between the two heights is the **grace period**.
 
 The plan makes this testable: a full reindex of the fast-testnet chain on all three node lines
 (plan requirement R-13, chunk T-5).
+
+### 1.2 Amendments of 2026-12-12
+
+Decided by the lead architect after the mapping reports, the same day as the decision.
+
+- **Step 1 has its own height parameter per network.** It is PQREADY's activation height on a
+  network where PQREADY is not yet active, and a height above the tip on a chain where the
+  post-quantum rules are already active (the fast testnet), so that binaries already running
+  there are not forked off by a relaxation applying from a past height. The earlier wording was
+  "Step 1, at PQREADY activation".
+- **Step 2 releases earlier coinbase.** The earlier wording was "Coinbase created before the
+  step 2 height keeps the old rule: it is shielded before it is spent". The reason is the plan's
+  PQ-D13: Sapling becomes withdraw-only at a height of its own, never below the step 2 height,
+  and a coin that still needed a shielded hop then would have nowhere to go. With the release,
+  no coinbase coin depends on a Sapling deposit after step 2 (plan §4.3).
+- **No exceptions at step 2** (PQ-D11, PQ-D12). Provers and the development fund need
+  post-quantum payout addresses before step 2; bundler and prover payout registration must
+  accept them and, from step 2, require them.
 
 ## 2. The rule today
 
@@ -189,7 +213,8 @@ two heights so that step 2 can be set, or not set, on its own evidence.
 2. **The forced hop buys little.** 99.990% of payouts are transparent, and the sample shows the
    hop being made exactly as the rule demands and no more (§3.1). The hop costs miners a
    transaction and tells an observer nothing they did not know from the coinbase.
-3. **It fits the YUGEN step.** YUGEN makes Sapling withdraw-only. A rule that forces new coins
+3. **It fits the YUGEN step.** Sapling becomes withdraw-only in the Yugen step, at a height of
+   its own that is never below the step 2 height. A rule that forces new coins
    into Sapling cannot stand beside that; a rule that needs no shielded hop can.
 4. **Two steps, with a grace period between them, protect miners and history.** Nothing a miner
    does today becomes invalid at PQREADY. Step 2 is set only after the gates in the plan (§10
@@ -220,11 +245,11 @@ two heights so that step 2 can be set, or not set, on its own evidence.
 
 | # | Question | Why it matters | Plan decision |
 |---|---|---|---|
-| 1 | Do **prover fee payouts** fall under step 2? Yugen's record run pays provers as "plain outputs of an ordinary coinbase" (N-D14), and they carry value | If yes, every prover needs a post-quantum payout address and the record run's payee format must allow it. If no, the rule needs a named exception, which is consensus surface | PQ-D11 |
-| 2 | Do **voluntary development-fund outputs** fall under step 2? The fund mandate ended at 2,275,000; 649,645 of 858,262 later blocks still paid the scheduled address (§3.1 source) | If yes, the fund needs a post-quantum address before step 2 or those payments stop. If no, a second exception | PQ-D12 |
+| 1 | Do **prover fee payouts** fall under step 2? Yugen's record run pays provers as "plain outputs of an ordinary coinbase" (N-D14), and they carry value | If yes, every prover needs a post-quantum payout address and the record run's payee format must allow it. If no, the rule needs a named exception, which is consensus surface | PQ-D11. **Decided 2026-12-12 (PQ-D11): yes, no exception.** What remains is sizing the work (plan V-4) |
+| 2 | Do **voluntary development-fund outputs** fall under step 2? The fund mandate ended at 2,275,000; 649,645 of 858,262 later blocks still paid the scheduled address (§3.1 source) | If yes, the fund needs a post-quantum address before step 2 or those payments stop. If no, a second exception | PQ-D12. **Decided 2026-12-12 (PQ-D12): yes, no exception** |
 | 3 | **The cost of spending post-quantum inputs.** FN-DSA-512: public key 897 bytes + signature 666 bytes per input. SLH-DSA-SHA2-128s: public key 32 bytes + signature 7,856 bytes per input | A pool that consolidates 100 coinbase coins carries about 156,300 bytes of key and signature data with FN-DSA-512 and about 788,800 bytes with SLH-DSA-SHA2-128s. Fee rules, the wallet's input limit and pool payout practice must be checked against real pool behaviour | PQ-D17 (outreach), plan chunk T-3 |
 | 4 | **Pool outreach.** Which pools and solo miners are behind the 32 recent addresses, and what do they need to switch | Step 2 has no height until they can follow it | PQ-D17 |
-| 5 | **Legacy coinbase after Sapling becomes withdraw-only.** Coinbase created before step 2 keeps the old rule and must be shielded. If YUGEN closes Sapling to deposits, the only place left to shield it is a Yugen leaf deposit, which no test exercises today (§3.2) | The two rules must not strand a coin. A design constraint to resolve, not solved here | PQ-D13 |
+| 5 | **Legacy coinbase after Sapling becomes withdraw-only.** Coinbase created before step 2 keeps the old rule and must be shielded. If YUGEN closes Sapling to deposits, the only place left to shield it is a Yugen leaf deposit, which no test exercises today (§3.2) | The two rules must not strand a coin. A design constraint to resolve, not solved here | PQ-D13. **Decided in direction 2026-12-12 (PQ-D13):** resolved through step 2: withdraw-only is never below the step 2 height, and step 2 releases earlier coinbase (§1.2) |
 | 6 | **Which coins the exemption covers.** Post-quantum coinbase coins already exist on the testnets (paid under Vault). Does the exemption apply by the spend's height alone, or also by the coin's height? | Decides whether existing testnet coins change rule, and the exact form of the check | PQ-D18 |
 | 7 | **The registry as code.** Today the registered schemes are the two values the script template accepts (`OP_1`, `OP_2`; ycash6 `src/script/standard.cpp` `MatchPayToPQKeyHash`), with FN-DSA-512 also gated by a height | The decision says "any registered scheme". The specification must name the one predicate the coinbase rule calls, the same on all three lines | plan chunk S-1 |
 
@@ -253,17 +278,19 @@ Zcash's own rule as Ycash v4.5.0 carries it, so the check is filled in against t
   coinbase coin that is exempt by its script, and any rule on what a coinbase may pay.
 - **W.** Two additions, no change to the existing test:
   - *Step 1 (spend side).* In the coinbase branch of `CheckInputs`, the shielding test is skipped
-    for a coin whose script is a coinbase-eligible shape with a registered scheme, from PQREADY
-    activation. The coin's script is already in the coins view, so no new state is read.
+    for a coin whose script is a coinbase-eligible shape with a registered scheme, from the
+    step-1 height. The coin's script is already in the coins view, so no new state is read.
     Maturity is untouched.
   - *Step 2 (creation side).* In the contextual check of a coinbase transaction, from the step 2
     height: every output with a non-zero value must be a coinbase-eligible shape with a
     registered scheme, and the coinbase carries no Sapling output. Zero-value outputs are not
-    examined by this rule.
+    examined by this rule. And, as amended (§1.2), on the spend side: from the step 2 height the
+    shielding test no longer applies to any coinbase coin.
   - The same two additions in kogany, in the same change set (the shared-defect rule).
 
 Honest limits of W as written here: the exact predicate, the reject reasons, the treatment of
-coins by height (§8 question 6) and the two possible exceptions (§8 questions 1 and 2) are for
+coins by height (§8 question 6) and the record-run and fund outputs, which have no exception
+(§8 questions 1 and 2, decided), are for
 the specification and the review gate. This record fixes the shape, not the bytes.
 
 ## 10. The tier and the in-tier ladder
@@ -293,7 +320,7 @@ global state):
 | Opcode | No | `OP_CHECKPQSIG` (0xc2) is used as it is; nothing is added for coinbase |
 | Transaction field | No | No new field, no version change |
 | State | None new | Step 1 reads the coin's existing script and coinbase flag. Step 2 reads the coinbase transaction and the block height |
-| Parameters | Two, per network | The PQREADY activation height (shared with the signature schemes) and one further height for step 2. Unset means never enforced (PQ-D22) |
+| Parameters | Two, per network | The step-1 height (PQREADY's activation height where PQREADY is not yet active) and the step 2 height. Step 2 unset means never enforced (PQ-D22) |
 
 What was given up for the smaller footprint: a single uniform rule from one height (option B is
 fewer lines), and a general "eligible coinbase script" mechanism (rejected in favour of a list
@@ -308,8 +335,9 @@ with one entry that grows only by upgrade).
   carrying a material share of blocks cannot pay to or spend from post-quantum addresses, or if
   the measured cost of spending post-quantum inputs (§8 question 3) makes ordinary pool payouts
   impractical. Step 1 stands on its own in that case (option C).
-- **Step 2 is redesigned** if questions 1 or 2 of §8 cannot be answered without a list of
-  exceptions long enough to defeat the "one short rule" reason.
+- **Step 2 is redesigned** if the no-exception rule for prover and fund outputs (§8 questions 1
+  and 2) proves unworkable, so that a list of exceptions would be needed that defeats the "one
+  short rule" reason.
 - **The whole decision is reopened** if a defect is found in either signature scheme's
   implementation or parameters before activation that leaves no registered scheme fit to carry
   all new issuance; or if the constraint in §8 question 5 cannot be met without stranding coins.
