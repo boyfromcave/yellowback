@@ -5,8 +5,8 @@ Yellowback lead architect on 2026-12-12; its details decided on 2026-12-13 (§1.
 developers and the reviewers of the consensus change. It records the decision, the options that were weighed,
 the evidence, what is given up, what is still open and what would reverse it. It is not the specification: the
 byte-level rule is the cross-line contract in ycash6's `doc/yugen-node.md` ("Sapling withdraw-only"), and the
-change passes the consensus review gate. Three independent reviews performed on the ycash6 change (#227), and a
-review of its fix commits.
+change passes the consensus review gate. Three independent reviews were performed on the ycash6 change (#227),
+and a review of its fix commits.
 
 Sapling is safe today. Nothing in this record says otherwise. Withdraw-only is not a response to a known
 weakness in Sapling: it stops new value entering the older pool once Yugen, the post-quantum shielded pool,
@@ -61,9 +61,8 @@ On ycash6 (#227, head `5734790ee`; the plan's M-4 map has every site with `file:
   out of Sapling where the Sapling notes spent do not cover it, and stops the Sprout-to-Sapling migration
   from W.
 
-On kogany the same check sits beside the Sprout and Orchard pool checks, keyed on W, with the same reject
-string and a mempool score of 10; it pins ycash6's shared test vectors byte for byte. The kogany pull request
-is in progress (plan §2).
+On kogany (#79, open) the same check sits beside the Sprout and Orchard pool checks, keyed on W, with the
+same reject string and a mempool score of 10; it pins ycash6's shared test vectors byte for byte.
 
 ## 3. Evidence
 
@@ -140,10 +139,17 @@ is in progress (plan §2).
 
 ## 7. Open
 
-- The fast-testnet and mainnet values of W (the fast testnet's is staged after step 2, PQ-D29; mainnet has
-  none).
-- The kogany pull request, its stranding test and the mixed ycashd and koganyd run (plan N-6).
-- The client follow-ups: YecWallet and YEW hide shielding into Sapling from W (plan §15).
+- **Decided later on 2026-12-13 by the lead architect:**
+  - the fast testnet's heights: step 1 525,856, step 2 533,920, W 535,072 (deployment target 2026-12-14
+    16:00 UTC);
+  - the minimum peer protocol version is 270300 on the fast testnet only, from step 2; mainnet is unchanged;
+  - the release is held for W: 6.25.0-beta6 ships the step heights and W together;
+  - the fast-testnet pool's post-quantum payout address is generated in the pool wallet during the
+    deployment.
+- Mainnet W: none is set.
+- kogany #79 (open): its reviews, its stranding test and the mixed ycashd and koganyd run (plan N-6).
+- The client follow-ups: YecWallet and YEW hide shielding into Sapling from W (plan §15 RC-16). W ships in this
+  release, so until then those actions fail from W with the node's named refusal.
 
 ## 8. The four-part check (AGENTS.md rule 4)
 

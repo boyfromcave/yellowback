@@ -1,9 +1,9 @@
 # PQREADY plan: three upgrades, PQREADY → VAULT → YUGEN
 
 **Revision 6 (2026-12-13). For the Yellowback lead architect, whose decisions of 2026-12-12 and 2026-12-13 it records
-(§2.1, §3). `upgrade/pqready` is pushed in the node repositories and the slot and the coinbase rule are merged on every
-node line and in both crate forks; Sapling withdraw-only is in review on ycash6 and in progress on kogany (§2). The
-release is 6.25.0-beta6; its checklist is §15.**
+(§2.1, §3). `upgrade/pqready` is pushed in the node repositories; the slot is merged on every node line and in both crate forks,
+and the coinbase rule on every node line; Sapling withdraw-only is in review on ycash6 (#227) and kogany (#79) (§2). The
+release is 6.25.0-beta6, held so that the step heights and W ship together; its checklist is §15.**
 Written for the Ycash developers and the reviewers of a consensus change. The plan splits what the
 `upgrade/vault` and `upgrade/yugen` lines carry today into three network upgrades that activate in
 order, and adds one new rule: mining rewards move to post-quantum transparent addresses in two
@@ -15,8 +15,9 @@ the record once work starts. Items are numbered **PQ-D\*** (decisions, §3), **R
 lead architect agreed), the PQ-D13 decision record
 ([decision-sapling-withdraw-only-2026-12-13.md](decision-sapling-withdraw-only-2026-12-13.md)) with the decisions of
 2026-12-13 (W at or above step 2 and at or above the Yugen height, both refused at start-up, W = Y and W = B allowed;
-keyed on W alone, no branch ID; the order waiver of N-6 before M-4), the merged pull requests in the status block, and
-six new release-checklist items (§15, RC-11..RC-16).
+keyed on W alone, no branch ID; the order waiver of N-6 before M-4), the lead architect's later decisions of the same
+day (the fast testnet's heights, the peer minimum on the fast testnet, the release held for W, the pool's post-quantum
+address), the merged pull requests in the status block, and six new release-checklist items (§15, RC-11..RC-16).
 
 **What revision 5 changed.** It records the lead architect's decisions of 2026-12-13: PQ-D28 confirmed (the
 wallet's mining key from step 2 only), PQ-D23..PQ-D25 decided, ycash-dd moves to `rpcversion` 14 (PQ-D16, in
@@ -109,7 +110,7 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 | N-3 | Coinbase step 1 (allow, exempt), own height | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [x] kogany #78 (`01e7eae94`) | n/a | — |
 | N-4 | Coinbase step 2 (require), height unset on every public network | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [x] kogany #78 (`01e7eae94`) | n/a | — |
 | N-5 | VAULT regated after PQREADY; activated, not armed | [ ] | [ ] | [ ] | [ ] | — |
-| N-6 | YUGEN regated after VAULT; Sapling withdraw-only at its own height, at or above step 2 and the Yugen height | n/a (no Yugen on this line) | [~] #227 open (withdraw-only; three reviews and a delta review performed) | [~] withdraw-only in progress (branch `pq/sapling-withdraw-only`, no pull request yet) | [x] #31 (`31e04e18b`, the fast testnet's Yugen activation height in `TEST_NETWORK`) | — |
+| N-6 | YUGEN regated after VAULT; Sapling withdraw-only at its own height, at or above step 2 and the Yugen height | n/a (no Yugen on this line) | [~] #227 open (withdraw-only; three reviews and a delta review performed) | [~] kogany #79 open (withdraw-only) | [x] #31 (`31e04e18b`, the fast testnet's Yugen activation height in `TEST_NETWORK`) | — |
 | N-7 | Mining RPCs and wallet under the new coinbase rules | [x] #238; `rpcversion` 14: #240 (`b3c027fb1`) | [x] #226 | [x] kogany #78 (`01e7eae94`) | n/a | — |
 | N-8 | Chain parameters and release tooling | [ ] | [ ] | [ ] | — | [ ] |
 | C-1 | Clients (per the inventory) | n/a | n/a | n/a | n/a | [~] merged: yecwallet-dd #29 (`baa459966`), lightwalletd #30 (`f7510796f`, carrying #29, closed as included), chain-viz #15 (`700951a6c`), #16 (`1310519dd`), yolo #27 (`b99dd6707`), #28 (`7f6e02228`), ycash-infra #96 (`18299e846`), #97 (`709ea3010`), x402-ycash #33 (`68b111e1f`), #34 (`9142aba1c`), yew #78 (`ec9569438`), #79 (`00d5aeeed`); owed: hiding shielding into Sapling from W in YecWallet and YEW (§15 RC-16) and the items moved to beta7 |
@@ -132,8 +133,9 @@ ycash6 #225, each after two independent reviews and green CI. The **coinbase rul
 the miner and wallet part of N-7) is merged on all three node lines: ycash-dd (#238, #239), ycash6 (#226,
 `6767548ec`) and kogany (#78, `01e7eae94`), each with two independent reviews and a review of the fix
 commits; ycash-dd reports `rpcversion` 14 (#240). **Sapling withdraw-only** (N-6) is open on ycash6
-(#227, head `5734790ee`) and in progress on kogany (no pull request yet); its map (M-4) and decision
-record are written. The rule's heights are unset on every public network. The client updates listed in
+(#227, head `5734790ee`) and on kogany (#79); its map (M-4) and decision record are written. The
+fast testnet's heights are decided (PQ-D29: step 1 525,856, step 2 533,920, W 535,072), and the
+release waits for W so that the three heights ship together. The rule's heights are unset on every public network. The client updates listed in
 C-1 are merged; the follow-ups are in §15 and the beta7 list. N-5, the rest of N-6, N-8's fast-testnet
 heights and the testnet migration (X-1) are not started.
 
@@ -237,6 +239,16 @@ changes.
   - **Keyed on W only**: no branch ID, no network upgrade, never upstream's NU8.
   - **Order waiver**: N-6 opened before M-4 and the decision record; both are written after the code
     (revision 6). The waiver covers that order only.
+- 2026-12-13: **lead architect decisions, later the same day**:
+  - **PQ-D29 heights for the fast testnet:** step 1 **525,856**, step 2 **533,920**, Sapling withdraw-only
+    W **535,072**; the deployment target is 2026-12-14 16:00 UTC.
+  - **PQ-D26 for the fast testnet:** the minimum peer protocol version is **270300** on the fast testnet
+    only, from step 2; mainnet is unchanged (270200).
+  - **Release held for W:** 6.25.0-beta6 carries the step heights and W together; it is not cut with the
+    steps alone.
+  - **Pool payout address:** the fast-testnet pool's post-quantum payout address is generated in the pool
+    wallet during the deployment.
+  - kogany's withdraw-only change is kogany #79 (open).
 
 ## 3. Decisions
 
@@ -260,7 +272,7 @@ considered, trade-offs, reasons, what would reverse it) in this directory before
 | PQ-D13 | The conflict between Sapling withdraw-only and coinbase is resolved through step 2 of the mining rule (option A of §4.3), stated as an ordering constraint: on every network the Sapling-withdraw-only height is at or above the step 2 height; from step 2, coinbase created earlier that is still unspent is released from forced shielding. Sapling withdraw-only has its own height parameter per network | **decided in direction** 2026-12-12; details **decided** 2026-12-13: W ≥ step 2 and W ≥ the Yugen height, each refused at start-up (W = Y and W = B allowed); keyed on W alone, no branch ID; N-6 allowed to open before M-4. [Decision record](decision-sapling-withdraw-only-2026-12-13.md) | §4.3 |
 | PQ-D14 | Upgrade identity: branch ID `0x50515231` for PQREADY; a separate ID for the slow testnet profile; PQREADY sits directly before Vault in every line's upgrade list; `pqFalconHeight` stays a separate parameter, read relative to PQREADY. F1 is an ordering constraint: `librustzcash6` and the common fork know the ID before any block is built in a PQREADY-only epoch (met: librustzcash6 #30, zakura-common-ycash #17) | **decided** 2026-12-12 (the lead architect confirmed the ID and the slot before Vault). The collision check against other Zcash-family chains is still owed (§15) | §5 |
 | PQ-D15 | The base branch where a repository has no `upgrade/yugen`. ycash-dd: `upgrade/pqready` cut from `upgrade/vault`, carrying the slot and the mining rule only (no Yugen, no Sapling withdraw-only; N-6 does not apply). ycash-dd is brought to par as far as it goes; ycash6 and kogany are the live nodes. The other repositories without `upgrade/yugen` (hawkeye, ycash-infra, yb-calibration, the two sites) stay open: the inventory finds most of them need no code change | ycash-dd: **decided** 2026-12-12; the rest **open** | §8 B-1; inventory §4, §12 |
-| PQ-D16 | Release version and `rpcversion`. The release is **6.25.0-beta6** (koganyd matching), carrying the slot, both mining steps, Sapling withdraw-only and the client updates, with VAULT and YUGEN included. `rpcversion` steps from 13 to **14** on all three node lines (the `pqcoinbase` object in `getblocktemplate` and `getcoinbasetemplatefor`, the `PQReady` upgrades entry, the changed messages; no `yed_*`, `vault_*`, `set_*` or `yugen_*` shape change); every client accepts 14. ycash-dd moves to 14 too (decided 2026-12-13; ycash-dd #240, open; it still reports 11). Sapling withdraw-only stays in this release; koganyd's tag is `v1.9.0-ycash.beta6` | **decided** 2026-12-12, extended 2026-12-13 | §8 N-7; §13 item 7; `rpc-contract-delta.md` §4.17 |
+| PQ-D16 | Release version and `rpcversion`. The release is **6.25.0-beta6** (koganyd matching), carrying the slot, both mining steps, Sapling withdraw-only and the client updates, with VAULT and YUGEN included. `rpcversion` steps from 13 to **14** on all three node lines (the `pqcoinbase` object in `getblocktemplate` and `getcoinbasetemplatefor`, the `PQReady` upgrades entry, the changed messages; no `yed_*`, `vault_*`, `set_*` or `yugen_*` shape change); every client accepts 14. ycash-dd moves to 14 too (decided 2026-12-13; ycash-dd #240, merged `b3c027fb1`). Sapling withdraw-only stays in this release; koganyd's tag is `v1.9.0-ycash.beta6` | **decided** 2026-12-12, extended 2026-12-13 | §8 N-7; §13 item 7; `rpc-contract-delta.md` §4.17 |
 | PQ-D17 | Pool outreach: who is contacted, what commitment is sought before step 2 has a height | **open** | §8 P-1 |
 | PQ-D18 | Which coins the step 1 exemption covers: by the **spend's height** alone. Any post-quantum coinbase coin, whenever mined, spends without shielding once the spending block (or, in the mempool, the next block) is at or above step 1; no coin-height test | **decided** 2026-12-12 | coinbase record §8 q.6; §8 N-3 |
 | PQ-D19 | "Activated but not armed" for VAULT: the exact meaning for the primitive, the wYEC template and the YED module, and the act that arms each | **open** | — |
@@ -270,10 +282,10 @@ considered, trade-offs, reasons, what would reverse it) in this directory before
 | PQ-D23 | Regtest convenience, built into the merged slot work (N-1) on all three lines. On regtest, setting the Vault height alone implies PQREADY at the same height, so the harness entry points the inventory lists (about 40 files across 11 repositories) stay unchanged; on every other network "Vault set, PQREADY unset" is refused at start | **decided** 2026-12-13 (as built) | §5.2 |
 | PQ-D24 | What moves with the signatures, as built in the merged slot work: `OP_CHECKSEQUENCEVERIFY` and the BIP68 sequence locks stay with VAULT; the `TX_PQCHANNEL` template moves to PQREADY with `TX_PQPKH` (both node maps agree: its lock is `OP_CHECKLOCKTIMEVERIFY`) | **decided** 2026-12-13 (as built) | §4.1.4 |
 | PQ-D25 | Schedule rules for the new slot, as built in the merged slot work: the v4-only rule (quantum spec R-A3) starts at PQREADY; PQREADY requires Sapling at or below it and excludes NU5 and later; Vault requires PQREADY at or below it; two activation heights are equal or far enough apart for wallets (F3; the minimum gap is set in S-1) | **decided** 2026-12-13 (as built); the minimum gap is still S-1's | §5.3 |
-| PQ-D26 | The minimum peer protocol version for PQREADY: it stays **270200** (as Vault and Yugen) now, and is raised when the step 2 height is set, in the same release | **decided** 2026-12-12 | §5.4; §15 |
+| PQ-D26 | The minimum peer protocol version for PQREADY: it stays **270200** (as Vault and Yugen) now, and is raised when the step 2 height is set, in the same release. **2026-12-13:** on the fast testnet only, **270300** from step 2; mainnet unchanged | **decided** 2026-12-12; the fast-testnet value 2026-12-13 | §5.4; §15 |
 | PQ-D27 | What `getblockchaininfo.upgrades` shows for PQREADY when it shares a height with Vault: ycashd lists both entries, kogany omits a collapsed one | **open** until V-6; the three lines must agree | §13 item 2 |
 | PQ-D28 | The node wallet's mining key: with no `-mineraddress` set, the wallet makes one post-quantum key (FN-DSA-512) of its own, once, kept under the purpose `mining`, and mines to it. The merged code (ycash-dd #238, ycash6 #226) makes it **from step 2**; before step 2 the wallet mines as today | **decided** 2026-12-12; **step 2 confirmed** 2026-12-13 | §8 N-7 |
-| PQ-D29 | The fast testnet's heights, staged: step 1 about one day of blocks above the tip at deployment; step 2 about one week of blocks after step 1; Sapling withdraw-only after step 2 (PQ-D13). PQREADY stays 510,400 (PQ-D9). The heights are compiled into both live nodes' fast-testnet parameters | **decided** 2026-12-12 | §8 N-8, X-1; §15 |
+| PQ-D29 | The fast testnet's heights, staged: step 1 about one day of blocks above the tip at deployment; step 2 about one week of blocks after step 1; Sapling withdraw-only after step 2 (PQ-D13). PQREADY stays 510,400 (PQ-D9). The heights are compiled into both live nodes' fast-testnet parameters. **2026-12-13:** step 1 **525,856**, step 2 **533,920**, W **535,072**; deployment target 2026-12-14 16:00 UTC; the release ships the three together | **decided** 2026-12-12; the numbers 2026-12-13 | §8 N-8, X-1; §15 |
 
 ## 4. The three upgrades and what moves
 
@@ -944,8 +956,8 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
   done (**waived by the lead architect 2026-12-13 for M-4 and the record**: the ycash6 change was built
   first and both are written after it; V-4 is not covered by the waiver); the Yugen suites pass with all three active; the withdraw-only height is a consensus
   parameter of its own on each network; a schedule with it below the step 2 height, or with it
-  set and step 2 unset, is refused at start-up (and below the Yugen height, if S-1 confirms
-  that reading); between the Yugen height and the withdraw-only height a Sapling deposit is
+  set and step 2 unset, is refused at start-up, and so is one with it below the Yugen height or with
+  the Yugen height unset (W ≥ Y, decided 2026-12-13); between the Yugen height and the withdraw-only height a Sapling deposit is
   still accepted; from the withdraw-only height a transaction that adds value to Sapling is
   refused with the same reason on both lines, and Sapling spends, withdrawals and
   Sapling-to-Yugen movement pass; the stranding test passes on ycash6 and kogany: a legacy
@@ -1286,7 +1298,7 @@ Listed so that no difference is settled by silence. Each has a task or a decisio
   and is covered by the kogany map.
 - **T-5 on ycash-dd.** The acceptance criterion names all three node lines; ycash-dd has no
   Yugen and the fast testnet has Yugen from 513,488 (noted under T-5).
-- **Withdraw-only below the Yugen height.** Read as not allowed; S-1 confirms (§4.3).
+- **Withdraw-only below the Yugen height.** Not allowed: refused at start-up (decided 2026-12-13, §4.3).
 
 ## 15. Release checklist (6.25.0-beta6)
 
@@ -1297,7 +1309,7 @@ in §2 before the tag; none of them sets a mainnet height.
 |---|---|---|
 | RC-1 | **Step 1 sits far enough above the fast-testnet tip** | The step 1 height is chosen so that every node on the fast testnet, and every snapshot bundle the testnet publishes, restarts on the new build before the chain reaches it (PQ-D29 stages it about one day of blocks above the tip at deployment). The release notes say that a node first started on the new build after step 1 has passed must rebuild its chain state (ycashd `-reindex`; kogany: delete the state cache and sync again), because the heights record would otherwise refuse it |
 | RC-2 | **The step heights are compiled in on both live nodes** | Step 1, step 2 and Sapling withdraw-only for the fast testnet are in kogany's default testnet parameters and in ycashd's fast-testnet chain parameters, equal on both; the cross-line parameter comparison passes with the values; regtest-only flags are not the way they are set |
-| RC-3 | **The peer protocol version is raised with step 2** | The release that sets the step 2 height raises the minimum peer protocol version from 270200 on all three lines, with the same value (PQ-D26); a release that does not set step 2 leaves it at 270200 |
+| RC-3 | **The peer protocol version is raised with step 2** | The release that sets the step 2 height raises the minimum peer protocol version from 270200 on all three lines, with the same value (PQ-D26); a release that does not set step 2 leaves it at 270200. **6.25.0-beta6:** 270300 on the fast testnet only, from step 2; mainnet stays 270200 (PQ-D26 as decided 2026-12-13) |
 | RC-4 | **A non-post-quantum `-mineraddress` is refused once the next block is at step 2** | A node started with a P2PKH, P2SH or Sapling `-mineraddress` refuses to start when the next block's height is at or above step 2, with the message the contract names, on ycashd and koganyd; before that height it starts and refuses only the template at step 2. A test shows each case on each live node. The release notes tell node operators that a node with a non-post-quantum `-mineraddress` cannot start once the next block is at step 2 |
 | RC-5 | **Branch ID collision check** | `0x50515231` and the slow profile's PQREADY ID are compared with the branch IDs of Zcash, Ycash and the other Zcash-family chains, every network magic and every shadow ID in the three lines; the result is recorded in this plan. **Still owed** |
 | RC-6 | **A real fast-testnet sync through 510,400** | A node on the release build syncs the existing fast-testnet chain from genesis through 510,400 and on to the tip, on ycash6 and on kogany, ending on the tip hash the running network reports (the chain-level half of T-5). **Still owed**: the evidence so far is regtest (Q1) and the mixed regtest run |
@@ -1312,4 +1324,4 @@ in §2 before the tag; none of them sets a mainnet height.
 | RC-13 | **YEW and lightwalletd images go out before or with the 6.25 nodes** | The YEW (yewd and web) and lightwalletd images that accept `rpcversion` 14 are deployed before or together with the 6.25 nodes on every network that runs them; older images refuse a node that reports 14 (RC-7a covers lightwalletd's image; this item adds YEW) |
 | RC-14 | **koganyd for the fast testnet is built with the `yugen` feature** | The koganyd release binary and image for the fast testnet are built with the `yugen` cargo feature, since YUGEN is active there; the build log or the binary's version output shows it |
 | RC-15 | **The yew hosted devnet job has a fresh ycash-dd artefact** | Before yew's hosted devnet job is relied on for the release, a push run of ycash-dd's `upgrade/pqready` CI less than three days old exists, so the job finds the artefact it downloads |
-| RC-16 | **YecWallet and YEW hide shielding into Sapling from W** (client follow-up) | From the withdraw-only height (`getblockchaininfo.saplingWithdrawOnly.nextblock` on the node; YEW from its configuration or a new field) the wallets no longer offer shielding into Sapling, a transparent send to a Sapling address or YecWallet's Auto-shield, and show a notice before W. Until they do, the node refuses such sends by name and the release notes say so. Not a blocker for 6.25.0-beta6, where W is staged after step 2 |
+| RC-16 | **YecWallet and YEW hide shielding into Sapling from W** (client follow-up) | From the withdraw-only height (`getblockchaininfo.saplingWithdrawOnly.nextblock` on the node; YEW from its configuration or a new field) the wallets no longer offer shielding into Sapling, a transparent send to a Sapling address or YecWallet's Auto-shield, and show a notice before W. W ships in this release (535,072 on the fast testnet), so from that height these actions fail with the node's named refusal until the wallets change. The release notes say so for YecWallet and YEW users; hiding the actions is a client follow-up and does not hold the release |
