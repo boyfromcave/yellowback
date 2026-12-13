@@ -224,6 +224,12 @@ THE YUGEN, FREE-MOVEMENT AND PQREADY LINES  (rpcversion 12, 13 and 14: the Yugen
          changes shape in any of the three; `yed_getinfo.rpcversion` becomes 12, 13 or 14. The section's heading
          must state the line's rpcversion.
   Trees  as the beta4 line, with the line's rpcversion in place of 11; kogany gets ycash6's copies on each.
+         YecWallet's copy is ycash6's contract on these lines (the node it bundles; lightwalletd's fixture stays
+         ycash-dd's), in plain --check and in --check-<line>.
+  Bridge  a node tree whose rpc doc title still says 11 (its CI pins a generator whose newest line is beta4) while
+         its contract copy states 12, 13 or 14 and doc/yugen-node.md ("rpcversion N") or doc/pqready.md
+         ("`rpcversion` is **N**") states the same is read as that line by the workspace's checks (tree_line,
+         tree_contract_text); contract_text itself still follows the title, so a node CI that calls it is unchanged.
 
 WORKTREES
   EXTRACT_SPEC_NODE_DIR / EXTRACT_SPEC_NODE6_DIR / EXTRACT_SPEC_WALLET_DIR / EXTRACT_SPEC_LWD_DIR / EXTRACT_SPEC_KOGANY_DIR
@@ -1032,41 +1038,48 @@ def check_interm(lines, lines_v3, write=False, line="interm"):
         if not os.path.isdir(tree):
             skipped.append("%s (no such tree)" % rel(tree))
             return None
-        if doc_line(doc) != line:
+        if tree_line(doc) != line:
             skipped.append("%s (its rpc doc is rpcversion %s, not the %s line)" % (rel(tree), rpcdoc_version(doc), word))
             return None
         return doc
 
+    def client(tree, sub, text):
+        if tree is None:
+            return
+        if not os.path.isdir(tree):
+            skipped.append("%s (no such tree)" % rel(tree))
+            return
+        path = os.path.join(tree, *sub)
+        cver = copy_version(path) if copy_min is not None and not write else None
+        if cver is not None and cver < copy_min:
+            # a client tree not yet on the line, skipped by the check as a node tree below it is (its
+            # own contract copy states the rpcversion it was generated for; a missing copy is still checked).
+            # The write never skips: it is how a client copy moves onto the line.
+            skipped.append("%s (its contract copy is rpcversion %d, not the %s line)" % (rel(tree), cver, word))
+            return
+        checks.append((path, text))
+
+    # From rpcversion 12 YecWallet carries ycash6's contract (main(), the same rule); lightwalletd ycash-dd's.
+    wallet_follows6 = line in LATER_NAMES
     doc = node_line(node) if node else None
     if doc is not None:
-        text = contract_text(lines, lines_v3, doc, RPCDOC_REL)
+        text = tree_contract_text(lines, lines_v3, doc, RPCDOC_REL)
         checks += [(os.path.join(node, "doc", "yellowback-spec.md"), spec),
                    (os.path.join(node, "doc", "yellowback-rpc-contract.json"), text)]
-        for tree, sub in ((wallet, ("docs", "yellowback-rpc-contract.json")),
-                          (lwd, ("testdata", "yellowback", "contract.json"))):
-            if tree is None:
-                continue
-            if not os.path.isdir(tree):
-                skipped.append("%s (no such tree)" % rel(tree))
-                continue
-            path = os.path.join(tree, *sub)
-            cver = copy_version(path) if copy_min is not None and not write else None
-            if cver is not None and cver < copy_min:
-                # a client tree not yet on the line, skipped by the check as a node tree below it is (its
-                # own contract copy states the rpcversion it was generated for; a missing copy is still checked).
-                # The write never skips: it is how a client copy moves onto the line.
-                skipped.append("%s (its contract copy is rpcversion %d, not the %s line)" % (rel(tree), cver, word))
-                continue
-            checks.append((path, text))
+        for tree, sub in (() if wallet_follows6 else ((wallet, ("docs", "yellowback-rpc-contract.json")),)) + \
+                ((lwd, ("testdata", "yellowback", "contract.json")),):
+            client(tree, sub, text)
     if node6:
         doc6 = node_line(node6)
         if doc6 is not None:
+            contract6 = tree_contract_text(lines, lines_v3, doc6, RPCDOC6_REL)
             checks += [(os.path.join(node6, "doc", "yellowback-spec.md"), spec),
-                       (os.path.join(node6, "doc", "yellowback-rpc-contract.json"),
-                        contract_text(lines, lines_v3, doc6, RPCDOC6_REL))]
+                       (os.path.join(node6, "doc", "yellowback-rpc-contract.json"), contract6)]
+            if wallet_follows6:
+                client(wallet, ("docs", "yellowback-rpc-contract.json"), contract6)
             if line in KOGANY_LINES:
                 # kogany carries ycash6's fees-line (and every later line's) copies byte for byte (WRITES; same skip-if-no-crate rule)
-                kogany, kogany_skipped = kogany_outputs(checks[-2][1], checks[-1][1])
+                kogany, kogany_skipped = kogany_outputs(spec, contract6)
                 checks += kogany
                 if kogany_skipped:
                     skipped.append(kogany_skipped)
@@ -1406,6 +1419,50 @@ def contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_ve
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+# ── the bridge: a node tree whose rpc doc title still says 11 while the node reports 12..14 ─────────
+
+# The C++ nodes' CI pins this generator at a commit (ycash6 .github/workflows/yellowback-tests.yml YB_WORKSPACE_COMMIT)
+# whose newest line is beta4, and its Yugen bridge requires doc/yellowback-rpc.md's title to stay at 11 while the node
+# reports 12, 13 or 14 (the yed_* contract is the beta4 line's with the two rpcversion fields moved). Until the node
+# moves its title and that pin together, the workspace's own checks read such a tree as the line its node reports.
+# The evidence is the tree's own documents, never the copy alone: the contract copy states the version, and
+# doc/yugen-node.md ("rpcversion N") or doc/pqready.md ("`rpcversion` is **N**") states the same.
+BRIDGE_DOCS = (("yugen-node.md", "rpcversion %d"), ("pqready.md", "`rpcversion` is **%d**"))
+
+
+def bridge_version(rpcdoc_path):
+    """The rpcversion (12..14) a tree reports while its rpc doc's title still says 11, or None (see above)."""
+    if doc_line(rpcdoc_path) != "beta4" or os.environ.get("EXTRACT_SPEC_LINE"):
+        return None
+    d = os.path.dirname(rpcdoc_path)
+    v = copy_version(os.path.join(d, "yellowback-rpc-contract.json"))
+    if v not in [ver for _, ver, _ in LATER_LINES]:
+        return None
+    for name, pattern in BRIDGE_DOCS:
+        try:
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                if pattern % v in f.read():
+                    return v
+        except OSError:
+            continue
+    return None
+
+
+def tree_line(rpcdoc_path):
+    """The line of a node tree for the workspace's checks: doc_line, or the bridged line (bridge_version)."""
+    v = bridge_version(rpcdoc_path)
+    return next(name for name, ver, _ in LATER_LINES if ver == v) if v is not None else doc_line(rpcdoc_path)
+
+
+def tree_contract_text(lines, lines_v3, rpcdoc_path, rpcdoc_rel):
+    """contract_text, or for a bridged tree the contract of the line its node reports (the beta4 contract with
+    yed_getinfo.rpcversion and the top-level rpcversion at that number: no yed_* shape changes in 12..14)."""
+    line = tree_line(rpcdoc_path)
+    if line in LATER_NAMES and doc_line(rpcdoc_path) == "beta4":
+        return contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=False)
+    return contract_text(lines, lines_v3, rpcdoc_path, rpcdoc_rel)
+
+
 # ── main ───────────────────────────────────────────────────────────────────────────────────
 
 UPGRADE_TREES = {   # env override -> default tree (relative to the workspace): the main trees, on upgrade/vault since 2026-10-06
@@ -1541,8 +1598,15 @@ def main(argv):
             spec_u = spec_text_upgrade(read_plan(PLAN_UPGRADE))
         return spec_u
 
-    outputs = [(p, spec_for(p)) for p in SPEC_OUT] + [(p, contract_text(lines, lines_v3)) for p in JSON_OUT]
-    outputs.append((JSON6_OUT, contract_text(lines, lines_v3, RPCDOC6, RPCDOC6_REL)))
+    contract_dd = tree_contract_text(lines, lines_v3, RPCDOC, RPCDOC_REL)
+    contract6 = tree_contract_text(lines, lines_v3, RPCDOC6, RPCDOC6_REL)
+    # From rpcversion 12 (the Yugen line and the PQREADY line, whose release train leaves ycash-dd out) YecWallet's
+    # copy is ycash6's contract, the node it bundles ("contract copy from ycash6", yecwallet-dd e255c13);
+    # lightwalletd's fixture stays ycash-dd's contract on every line.
+    wallet_follows6 = tree_line(RPCDOC6) in LATER_NAMES
+    outputs = ([(p, spec_for(p)) for p in SPEC_OUT]
+               + [(JSON_OUT[0], contract_dd), (JSON_OUT[1], contract6 if wallet_follows6 else contract_dd), (JSON_OUT[2], contract_dd)])
+    outputs.append((JSON6_OUT, contract6))
     workspace_only = mode == "--check-workspace"
     skipped_clients = []
     kogany_skipped = None
@@ -1561,9 +1625,12 @@ def main(argv):
         # new line yet: skipped, loudly (THE PREFIX LINE, client copies). Anything further behind, missing or
         # unreadable is checked and fails as before. The release train is the gate: it refuses a train whose client
         # copy states another rpcversion than the node (scripts/release-train.py).
-        node_ver = rpcdoc_version(RPCDOC)
+        def node_ver_for(p):
+            node_doc = RPCDOC6 if p == JSON_OUT[1] and wallet_follows6 else RPCDOC
+            return bridge_version(node_doc) or rpcdoc_version(node_doc)
         keep = []
         for p, t in outputs:
+            node_ver = node_ver_for(p)
             if p in JSON_OUT[1:] and client_copy_lags_by_one(copy_version(p), node_ver):
                 skipped_clients.append(os.path.relpath(p, ROOT))
                 print("spec-check: SKIPPED (client one version behind) %s: its contract copy is rpcversion %d, the node "

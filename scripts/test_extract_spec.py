@@ -204,5 +204,35 @@ class LaterLinesVersion(unittest.TestCase):
                     os.environ["EXTRACT_SPEC_LINE"] = saved
 
 
+class Bridge(unittest.TestCase):
+    """A node tree whose rpc doc title stays at 11 (its CI's pinned generator) while the node reports 12..14."""
+
+    def tree(self, d, copy_ver, evidence):
+        with open(os.path.join(d, "yellowback-rpc.md"), "w", encoding="utf-8") as fh:
+            fh.write("# Yellowback RPC contract (`yed_*`), rpcversion 11\n")
+        with open(os.path.join(d, "yellowback-rpc-contract.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"rpcversion": %d}\n' % copy_ver)
+        if evidence:
+            with open(os.path.join(d, "yugen-node.md"), "w", encoding="utf-8") as fh:
+                fh.write(evidence)
+        return os.path.join(d, "yellowback-rpc.md")
+
+    def test_the_copy_and_a_node_document_together_name_the_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            doc = self.tree(d, 14, "- Y-6: ... rpcversion 14 with the PQREADY coinbase rule\n")
+            self.assertEqual(es.doc_line(doc), "beta4")
+            self.assertEqual(es.tree_line(doc), "pqready")
+
+    def test_the_copy_alone_is_not_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            doc = self.tree(d, 14, None)
+            self.assertEqual(es.tree_line(doc), "beta4")
+
+    def test_a_document_naming_another_version_is_not_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            doc = self.tree(d, 14, "rpcversion 13 since 6.23.0-beta5\n")
+            self.assertEqual(es.tree_line(doc), "beta4")
+
+
 if __name__ == "__main__":
     unittest.main()

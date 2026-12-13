@@ -97,10 +97,15 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
+          # v4 = ycash-dd, v6 = ycash6, w = the clients (yecwallet-dd, lightwalletd-dd). On the Yugen line and the
+          # PQREADY line (rpcversion 12 and later) the clients carry ycash6's contract (extract_spec.py main);
+          # ycash-dd has no upgrade/yugen, so the Yugen line compares its upgrade/vault.
           case "$BRANCH" in
-            upgrade/vault)                         v4=upgrade/vault; v6=upgrade/vault ;;
-            harden/yellowback|upgrade/quantum-vaults|ci/*) v4=harden/yellowback; v6=harden/yellowback ;;
-            *)                                     v4=feature/yellowback-price-attest; v6=feature/yellowback ;;
+            upgrade/vault)                         v4=upgrade/vault; v6=upgrade/vault; w=upgrade/vault ;;
+            upgrade/pqready)                       v4=upgrade/pqready; v6=upgrade/pqready; w=upgrade/pqready ;;
+            upgrade/yugen)                         v4=upgrade/vault; v6=upgrade/yugen; w=upgrade/yugen ;;
+            harden/yellowback|upgrade/quantum-vaults|ci/*) v4=harden/yellowback; v6=harden/yellowback; w=harden/yellowback ;;
+            *)                                     v4=feature/yellowback-price-attest; v6=feature/yellowback; w=$v4 ;;
           esac
           # A plan change's node copies live on the same head branch until those pull
           # requests merge. A missing branch falls back to the line branch above. The RED-5
@@ -119,8 +124,8 @@ jobs:
           }
           v4_node=$(node_ref "$REPO_YCASH_DD" "$v4")
           v6_node=$(node_ref "$REPO_YCASH6" "$v6")
-          wallet_ref=$(node_ref "$REPO_YECWALLET_DD" "$v4")
-          lwd_ref=$(node_ref "$REPO_LIGHTWALLETD_DD" "$v4")
+          wallet_ref=$(node_ref "$REPO_YECWALLET_DD" "$w")
+          lwd_ref=$(node_ref "$REPO_LIGHTWALLETD_DD" "$w")
           clone() {  # repo branch dir sparse-dir
             if ! git ls-remote --exit-code --heads "https://github.com/$1.git" "$2" >/dev/null; then
               echo "::notice::$1 has no branch $2 on GitHub yet; cross-repo spec-check skipped"
