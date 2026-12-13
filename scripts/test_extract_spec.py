@@ -112,7 +112,8 @@ class PrefixLineVersion(unittest.TestCase):
     def test_the_line_follows_the_title(self):
         with tempfile.TemporaryDirectory() as d:
             doc = os.path.join(d, "yellowback-rpc.md")
-            for v, line in ((8, "fees"), (9, "prefix"), (10, "beta3"), (11, "beta4"), (12, "beta4")):
+            for v, line in ((8, "fees"), (9, "prefix"), (10, "beta3"), (11, "beta4"), (12, "yugen"), (13, "freemove"),
+                            (14, "pqready"), (15, "pqready")):
                 with open(doc, "w", encoding="utf-8") as fh:
                     fh.write("# Yellowback RPC contract (`yed_*`), rpcversion %d\n" % v)
                 self.assertEqual(es.doc_line(doc), line)
@@ -173,6 +174,34 @@ class Beta4LineVersion(unittest.TestCase):
         doc = {"yed_gettag": {"args": "<height|blockhash>", "returns": {"found": True, "version": 1}},
                "yed_getinfo": {"args": "", "returns": {"rpcversion": 10}}}
         self.assertTrue(dies(es.apply_overlay, doc, "doc", es.PLAN_BETA4, es.SECTION_BETA4, delta))
+
+
+
+class LaterLinesVersion(unittest.TestCase):
+    def test_each_section_sets_its_rpcversion_and_changes_no_shape(self):
+        for name, ver, section in es.LATER_LINES:
+            got = es.overlay_delta(es.read_plan(es.PLAN_LATER), es.PLAN_LATER, section)
+            self.assertEqual(got, (ver, {"yed_getinfo": {"rpcversion": ver}}, {}, [], None, []), name)
+
+    def test_the_ladder_is_consecutive_after_beta4(self):
+        self.assertEqual([v for _, v, _ in es.LATER_LINES],
+                         list(range(es.BETA4_RPCVERSION + 1, es.BETA4_RPCVERSION + 1 + len(es.LATER_LINES))))
+
+    def test_a_doc_stating_another_version_under_a_forced_later_line_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            doc = os.path.join(d, "yellowback-rpc.md")
+            with open(doc, "w", encoding="utf-8") as fh:
+                fh.write("# Yellowback RPC contract (`yed_*`), rpcversion 13\n")
+            saved = os.environ.get("EXTRACT_SPEC_LINE")
+            os.environ["EXTRACT_SPEC_LINE"] = "pqready"
+            try:
+                self.assertEqual(es.doc_line(doc), "pqready")
+                self.assertTrue(dies(es.contract_text_later, "pqready", es.read_plan(), es.read_plan_v3(), doc, es.RPCDOC_REL))
+            finally:
+                if saved is None:
+                    del os.environ["EXTRACT_SPEC_LINE"]
+                else:
+                    os.environ["EXTRACT_SPEC_LINE"] = saved
 
 
 if __name__ == "__main__":
