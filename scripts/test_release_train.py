@@ -22,6 +22,9 @@ def train_text(version="6.22.0-rc1", commits=None, extra="", rpcversion=8, **net
     commits = commits or {}
     values = {"fast-vault-height": "510400", "fast-set-id": ATT, "slow-vault-height": "none",
               "slow-set-id": "none", "bundle-height": "none"}
+    if int(version.split(".")[1]) >= rt.PQREADY_MINOR:   # the PQREADY line's fast-testnet heights (PQ-D29)
+        values.update({"fast-pq-step1-height": "525856", "fast-pq-step2-height": "533920",
+                       "fast-sapling-wo-height": "535072"})
     values.update({k.replace("_", "-"): v for k, v in net.items()})
     out = ["# a release train", "release:", "  version: %s" % version, "  rpcversion: %d" % rpcversion,
            "  workspace: %s" % commits.get("workspace", "1" * 40), "testnet:"]
@@ -95,8 +98,9 @@ class Shape(unittest.TestCase):
         beta = train_text(version="6.22.0-beta1", fast_vault_height="none", fast_set_id="none")
         self.assertEqual(self.check(beta, "v6.22.0-beta1.yaml"), [])
 
-    def yugen_text(self, version="6.24.0-beta6", kogany_tag="v1.8.0-ycash.beta6"):
-        text = train_text(version=version, rpcversion=13, fast_set_id="none")
+    def yugen_text(self, version="6.24.0-beta6", kogany_tag="v1.8.0-ycash.beta6", **net):
+        net.setdefault("fast_set_id", "none")
+        text = train_text(version=version, rpcversion=13, **net)
         text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % ("2" * 40, version), "")
         return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
             "3" * 40, kogany_tag, "4" * 40, "5" * 40)
@@ -119,6 +123,41 @@ class Shape(unittest.TestCase):
         self.assertIn("unknown section ycash-dd", self.check(with_dd, name))
         self.assertIn("unknown section kogany", self.check(train_text() + "kogany:\n  commit: %s\n  tag: v1.8.0-ycash.rc1\n" % ("3" * 40)))
         self.assertTrue(any("rpcversion" in p for p in self.check(train_text(rpcversion=13))))
+
+    def test_the_pqready_line_testnet_heights(self):
+        name = "v6.25.0-beta6.yaml"
+        pq = lambda **net: self.check(self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6", **net), name)
+        self.assertEqual(pq(), [])
+        lines = rt.pins(rt.parse_flat(self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6"), "x"))
+        self.assertIn("TRAIN_TESTNET_FAST_PQ_STEP1_HEIGHT=525856", lines)
+        self.assertIn("TRAIN_TESTNET_FAST_PQ_STEP2_HEIGHT=533920", lines)
+        self.assertIn("TRAIN_TESTNET_FAST_SAPLING_WO_HEIGHT=535072", lines)
+        # Required from 6.25; unknown before it.
+        for key in rt.PQREADY_TESTNET:
+            text = self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6")
+            text = "\n".join(l for l in text.split("\n") if not l.startswith("  %s:" % key)) + "\n"
+            self.assertIn("missing testnet.%s" % key, self.check(text, name))
+        older = self.yugen_text().replace("testnet:\n", "testnet:\n  fast-pq-step1-height: 525856\n")
+        self.assertIn("unknown field testnet.fast-pq-step1-height", self.check(older, "v6.24.0-beta6.yaml"))
+        # A height or none.
+        self.assertIn("testnet.fast-pq-step1-height is not a height or none: '0'", pq(fast_pq_step1_height="0"))
+        self.assertIn("testnet.fast-sapling-wo-height is not a height or none: 'x'", pq(fast_sapling_wo_height="x"))
+        self.assertEqual(pq(fast_pq_step1_height="none", fast_pq_step2_height="none", fast_sapling_wo_height="none"), [])
+        self.assertEqual(pq(fast_pq_step2_height="none", fast_sapling_wo_height="none"), [])
+        # step 1 < step 2 <= W.
+        self.assertEqual(pq(fast_pq_step2_height="535072"), [])   # step 2 = W
+        self.assertIn("testnet.fast-pq-step1-height 533920 is not below testnet.fast-pq-step2-height 533920",
+                      pq(fast_pq_step1_height="533920"))
+        self.assertIn("testnet.fast-pq-step1-height 533921 is not below testnet.fast-pq-step2-height 533920",
+                      pq(fast_pq_step1_height="533921"))
+        self.assertIn("testnet.fast-pq-step2-height 533920 is above testnet.fast-sapling-wo-height 533919",
+                      pq(fast_sapling_wo_height="533919"))
+        # A later height only with the earlier ones; a placeholder stands for a height.
+        self.assertIn("testnet.fast-pq-step2-height without testnet.fast-pq-step1-height", pq(fast_pq_step1_height="none"))
+        self.assertIn("testnet.fast-sapling-wo-height without testnet.fast-pq-step2-height", pq(fast_pq_step2_height="none"))
+        self.assertEqual(pq(fast_pq_step2_height="placeholder"), [])
+        self.assertIn("testnet.fast-pq-step2-height without testnet.fast-pq-step1-height",
+                      pq(fast_pq_step1_height="none", fast_pq_step2_height="placeholder"))
 
     def test_a_skeleton_passes_its_shape_and_lists_its_placeholders(self):
         text = train_text(version="6.22.0-beta3").replace("  rpcversion: 8", "  rpcversion: placeholder")
