@@ -1284,7 +1284,7 @@ the payee's script (25-byte P2PKH or 35-byte TX_PQPKH), with a payee type in pla
 `docs/plans/pqready/pqready-plan.md`; ycash-dd #237 slot, #238 coinbase rule, both merged; ycash6 #225 slot merged,
 #226 coinbase rule open). Citations: `ref/ycash` at v4.5.0 `624c12814`, `ref/ycash6` at `040894344b`; `ycash-dd/…` at
 `origin/upgrade/pqready` `51a13ee14` (the squash merge of #238); `ycash6/…` at its `pq/coinbase` branch `a54823570`
-(#226, **not merged** when cited). The first three rows are the slot's; the rest are the coinbase rule's port
+(#226; merged 2026-12-13 as `6767548ec`, the same tree). The first three rows are the slot's; the rest are the coinbase rule's port
 (#238's "What differs" table and its two independent reviews).
 
 | v4.5.0 (`ref/ycash`) | 6.20.0 (`ref/ycash6`) | Consequence for the port |
@@ -1740,7 +1740,7 @@ are the branch tips'); `ycash6/…` and `ycash-dd/…` at their
 
 **PQREADY run, 2026-12-12.** Citations: `crates/…` without a prefix at `ref/zakura` (`b44ec121d`); `kogany/…` at
 kogany `pq/coinbase` `3b8757925` (#78, **not merged** when cited); `ycash6/…` at ycash6 `pq/coinbase` `a54823570`
-(#226, **not merged** when cited).
+(#226; merged 2026-12-13 as `6767548ec`, the same tree).
 
 | # | Ycash does X in Y via M | Zakura's Z, lacking M | Adaptation W | Rung, and why not lower |
 |---|---|---|---|---|
