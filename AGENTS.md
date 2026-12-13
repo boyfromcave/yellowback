@@ -95,13 +95,14 @@ copy: DigiByte's widgets read in-process wallet models; YecWallet reads everythi
 `ycash6` (ycashd 6.20.0, another Ycash developer's rebase onto the Zcash 6.x lineage) carries the
 same overlay, ported with `ycash-dd`'s delta (`make diff`) as the source and `docs/mapping.md` §19
 as the crosswalk, and it is the release line (tag-driven GitHub releases,
-`ycash6/doc/yellowback-release.md`): **6.22.x for `upgrade/vault`**, 6.21.x for the
-`harden/yellowback` fallback; the release workflow refuses a tag whose version does not match its
+`ycash6/doc/yellowback-release.md`): **6.25.x for `upgrade/pqready`** (6.23.x and 6.24.x were the Yugen
+line's, **6.22.x `upgrade/vault`'s**), 6.21.x for the `harden/yellowback` fallback; the release workflow refuses a tag whose version does not match its
 line or whose heights are unset. **No activation height is set on any public network**: the old
 `START_HEIGHT` 3,075,000 / `ENFORCE_UNTIL_HEIGHT` 3,495,480 were withdrawn (hardening F-5), the
 upgrade line has neither (no sunset; `UPGRADE_VAULT`'s mainnet height and attestor set are set by
 the gate-passing release, plan P8; testnet is unreachable), and regtest/devnet activate it with
-`-nuparams=6d5b7a31:<h>`. Both lines carry the same branch IDs (Vault `0x6d5b7a31`; on `upgrade/pqready` also PQREADY `0x50515231`) and parameters
+`-nuparams=6d5b7a31:<h>`. Both lines carry the same branch IDs (Vault `0x6d5b7a31`; on `upgrade/pqready` also PQREADY `0x50515231` and Yugen
+`0x59474e30`) and parameters
 and must stay in step: **a shared Yellowback defect or rule change is made on both lines together** —
 the primitive, the module and the branch ID are one change on both —
 (the shared-defect rule, kogany plan K-19: the C++ lines together; `librustzcash6`, the common fork
@@ -113,7 +114,8 @@ and the clients (YecWallet, lightwalletd, the devnet, yolo, chain-viz, YEW, x402
 **On `upgrade/vault` `librustzcash6` is no longer zero-delta**: it adds `NetworkUpgrade::Vault` /
 `BranchId::Vault = 0x6d5b7a31` (`4867cf85`; since audit 04/F-6 Vault is v4-only there too,
 `has_orchard() = false`, V5 not valid, `eeb7740d`), and `ycash6/Cargo.toml` pins every `zcash_*` crate to
-`boyfromcave/librustzcash6` at `eeb7740d`. On `harden/yellowback` it stays a zero-delta fork. (It is
+`boyfromcave/librustzcash6` at `eeb7740d`; on `upgrade/pqready` it also adds `NetworkUpgrade::PqReady` /
+`BranchId::PqReady = 0x50515231` (librustzcash6 #30). On `harden/yellowback` it stays a zero-delta fork. (It is
 a separate repo, not a GitHub fork, because `boyfromcave/librustzcash` is already an older fork.)
 
 **The third node line: `kogany`** (lead architect, 2026-11-01). `kogany` is the Ycash developers' GitHub fork of
@@ -171,8 +173,9 @@ step 2, heights of their own per network, not upgrades); VAULT keeps the vault p
 `OP_CHECKSEQUENCEVERIFY`, the wYEC template and the YED module; YUGEN keeps the Yugen pool and gains Sapling
 withdraw-only at a height never below step 2 (`docs/mapping.md` §26). Work arrives on `upgrade/pqready` as pull
 requests. After the 6.25.0-beta6 release it becomes the GitHub default and `repos.yaml`'s branch in every
-repository, and `upgrade/yugen` and `upgrade/vault` are kept as records; until then the paragraphs below describe
-the branches of record.
+repository, and `upgrade/yugen` and `upgrade/vault` are kept as records (the Yellowback lead architect approved this
+paragraph on 2026-12-13). The paragraphs below are the history of the earlier lines; where they say what `repos.yaml`
+records, `repos.yaml` itself is the authority (it names `upgrade/yugen` where a repository has one, since 2026-12-05).
 **`upgrade/vault` was the line being built** (owner, 2026-10-06; `docs/plans/yellowback-upgrade-plan.md`):
 the integration branch in `ycash-dd`, `ycash6`, `librustzcash6` and every client repo (YecWallet,
 lightwalletd, YEW, yolo, chain-viz, x402-ycash), and the GitHub default branch of all of them.
@@ -273,7 +276,8 @@ come only from the products' own READMEs and release notes; its hosting (S3 + Cl
 `www` redirecting) is in ycash-ops (`site/ycash-team`), and a push to `upgrade/vault` deploys it.
 On `upgrade/vault` the client rules above stand — yolo, chain-viz, x402-ycash and YEW still need no
 consensus or node change of their own — but each is a **client update** on its own `upgrade/vault`
-branch: the new branch ID `0x6d5b7a31` for signing or verifying (x402 signs for the next block's
+branch: the new branch ID `0x6d5b7a31` for signing or verifying (on `upgrade/pqready`: the branch ID active at the
+next height, one of PQREADY `0x50515231`, Vault `0x6d5b7a31` and Yugen `0x59474e30`; x402 signs for the next block's
 branch, YEW signs vault spends; yolo needed no source change for the activation and is tested
 mining across it), `rpcversion` 11 (5 was the vault upgrade, 7 post-quantum owners, 8 the fee rules, 9 the
 scheme-visible post-quantum address prefixes, D-9, and 10 the beta3 additions to stock calls with no
@@ -283,7 +287,8 @@ default 0, and 11 the beta4 price feed, D-8/D-10: v2 coinbase price tags with a 
 key, fee payees keyed by payee script, `yed_gettag.version`/`payoutScheme`; clients accept 11, and
 beta3 (10) is not supported going forward, item 10 of the beta4 list; 12 and 13 are the Yugen line's (the Yugen RPCs,
 then free movement), and **14** is `upgrade/pqready`'s: the `pqcoinbase` object in `getblocktemplate` and
-`getcoinbasetemplatefor`, no `yed_*` shape change; on that branch every node line says 14 and clients accept 14,
+`getcoinbasetemplatefor`, no `yed_*` shape change; on that branch every node line is to say 14 (PQ-D16: ycash6 does,
+kogany with its #78, ycash-dd with its pull request in progress) and clients accept 14,
 contract steps `docs/plans/pqready/rpc-contract-delta.md`). The constant is `YELLOWBACK_RPC_VERSION` in
 `src/rpc/yellowback.cpp` on both C++ node lines and `YED_RPC_VERSION` in kogany's
 `crates/kogany-rpc/src/yed/mod.rs`; all three say 11 on `upgrade/vault` since the beta4
@@ -325,7 +330,8 @@ algorithm: `SIGVERSION_SPROUT/OVERWINTER/SAPLING`), and bytes 0xbb–0xbf hit
 See `docs/mapping.md` §2 for what to do instead. On `upgrade/vault`, new opcodes are allocated
 **above `OP_NOP10`** (`OP_CHECKSETSIG` 0xc0, `OP_CHECKSETDORMANT` 0xc1; `OP_CHECKSEQUENCEVERIFY`
 takes 0xb2) and are gated on the Vault branch ID (`UPGRADE_VAULT`) — **never 0xbb–0xbf**; the
-mapping §2 row is the reason.
+mapping §2 row is the reason. On `upgrade/pqready`, `OP_CHECKPQSIG` (0xc2) is gated on PQREADY (its own script flag,
+`SCRIPT_VERIFY_PQ`), the other new opcodes stay on Vault (`docs/mapping.md` §26).
 
 ### 4. Before you port a symbol, do the four-part check.
 

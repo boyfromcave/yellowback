@@ -56,8 +56,8 @@ height, requires it. The span between the two heights is the **grace period**.
   block invalid. Blocks below the height are not examined by it. With the height above the tip, the legacy, Sapling and post-quantum coinbases
   already on a chain all stay valid, and the chain validates from genesis.
 - This statement is about the coinbase rule. Whether the *signature* rules keep an existing
-  testnet valid when PQREADY and VAULT share a height or follow one another is a separate, open
-  decision (PQ-D9 of the plan).
+  testnet valid when PQREADY and VAULT share a height or follow one another is a separate
+  decision (PQ-D9 of the plan; **decided 2026-12-12**: a real slot, the fast testnet keeps PQREADY at 510,400).
 
 The plan makes this testable: a full reindex of the fast-testnet chain on all three node lines
 (plan requirement R-13, chunk T-5).
@@ -250,7 +250,7 @@ two heights so that step 2 can be set, or not set, on its own evidence.
 | 3 | **The cost of spending post-quantum inputs.** FN-DSA-512: public key 897 bytes + signature 666 bytes per input. SLH-DSA-SHA2-128s: public key 32 bytes + signature 7,856 bytes per input | A pool that consolidates 100 coinbase coins carries about 156,300 bytes of key and signature data with FN-DSA-512 and about 788,800 bytes with SLH-DSA-SHA2-128s. Fee rules, the wallet's input limit and pool payout practice must be checked against real pool behaviour | PQ-D17 (outreach), plan chunk T-3 |
 | 4 | **Pool outreach.** Which pools and solo miners are behind the 32 recent addresses, and what do they need to switch | Step 2 has no height until they can follow it | PQ-D17 |
 | 5 | **Legacy coinbase after Sapling becomes withdraw-only.** Coinbase created before step 2 keeps the old rule and must be shielded. If YUGEN closes Sapling to deposits, the only place left to shield it is a Yugen leaf deposit, which no test exercises today (§3.2) | The two rules must not strand a coin. A design constraint to resolve, not solved here | PQ-D13. **Decided in direction 2026-12-12 (PQ-D13):** resolved through step 2: withdraw-only is never below the step 2 height, and step 2 releases earlier coinbase (§1.2) |
-| 6 | **Which coins the exemption covers.** Post-quantum coinbase coins already exist on the testnets (paid under Vault). Does the exemption apply by the spend's height alone, or also by the coin's height? | Decides whether existing testnet coins change rule, and the exact form of the check | PQ-D18 |
+| 6 | **Which coins the exemption covers.** Post-quantum coinbase coins already exist on the testnets (paid under Vault). Does the exemption apply by the spend's height alone, or also by the coin's height? | Decides whether existing testnet coins change rule, and the exact form of the check | PQ-D18. **Decided 2026-12-12 (PQ-D18): by the spend's height alone**; any post-quantum coinbase coin, whenever mined, spends without shielding from step 1 |
 | 7 | **The registry as code.** Today the registered schemes are the two values the script template accepts (`OP_1`, `OP_2`; ycash6 `src/script/standard.cpp` `MatchPayToPQKeyHash`), with FN-DSA-512 also gated by a height | The decision says "any registered scheme". The specification must name the one predicate the coinbase rule calls, the same on all three lines | plan chunk S-1 |
 
 ## 9. The four-part check (AGENTS.md rule 4)

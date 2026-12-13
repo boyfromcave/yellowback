@@ -14,7 +14,8 @@ the record once work starts. Items are numbered **PQ-D\*** (decisions, §3), **R
 **What revision 5 changes.** It records the lead architect's decisions of 2026-12-13: PQ-D28 confirmed (the
 wallet's mining key from step 2 only), PQ-D23..PQ-D25 decided, ycash-dd moves to `rpcversion` 14 (PQ-D16, in
 progress), koganyd's tag `v1.9.0-ycash.beta6`, Sapling withdraw-only stays in 6.25.0-beta6, the time-limited advisory
-ignores, and YecWallet's send from a post-quantum address on the Balances tab staying blocked. The status block
+ignores, and YecWallet's send from a post-quantum address on the Balances tab staying blocked, and the approval of the AGENTS.md
+amendment (applied in workspace #91; only `repos.yaml` and the GitHub default wait for the release). The status block
 follows the merged and open pull requests; §15 gains three items.
 
 **What revision 4 changed.** It records the lead architect's later decisions of 2026-12-12: PQ-D14
@@ -98,20 +99,20 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 | N-0 | Shared constants record | — | — | — | — | [ ] |
 | N-1 | **Slot**: the upgrade, its branch ID, ordering, schedule rules, activation plumbing | [x] #237 | [x] #225 | [x] kogany #77, common fork #17 | [x] #30 | — |
 | N-2 | **Gating split**: script flag, signature schemes, addresses, policy, wallet and RPC gates on PQREADY | [x] #237 | [x] #225 | [x] kogany #77, common fork #17 | n/a | — |
-| N-3 | Coinbase step 1 (allow, exempt), own height | [x] #238; follow-up #239 open | [x] #226 | [~] kogany #78 open | n/a | — |
-| N-4 | Coinbase step 2 (require), height unset on every public network | [x] #238; follow-up #239 open | [x] #226 | [~] kogany #78 open | n/a | — |
+| N-3 | Coinbase step 1 (allow, exempt), own height | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [~] kogany #78 open | n/a | — |
+| N-4 | Coinbase step 2 (require), height unset on every public network | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [~] kogany #78 open | n/a | — |
 | N-5 | VAULT regated after PQREADY; activated, not armed | [ ] | [ ] | [ ] | [ ] | — |
 | N-6 | YUGEN regated after VAULT; Sapling withdraw-only at its own height, at or above step 2 | n/a (no Yugen on this line) | [ ] | [ ] | [ ] | — |
-| N-7 | Mining RPCs and wallet under the new coinbase rules | [x] #238; `rpcversion` 14 to follow | [x] #226 | [~] kogany #78 open | n/a | — |
+| N-7 | Mining RPCs and wallet under the new coinbase rules | [x] #238; `rpcversion` 14 in #240 (open) | [x] #226 | [~] kogany #78 open | n/a | — |
 | N-8 | Chain parameters and release tooling | [ ] | [ ] | [ ] | — | [ ] |
-| C-1 | Clients (per the inventory) | n/a | n/a | n/a | n/a | [~] merged: yolo #28, chain-viz #16 (dependency updates); open: lightwalletd #29, #30, yecwallet-dd #29, yolo #27, chain-viz #15, ycash-infra #96, #97; YEW and x402-ycash not opened yet |
+| C-1 | Clients (per the inventory) | n/a | n/a | n/a | n/a | [~] merged: yecwallet-dd #29 (`baa459966`), lightwalletd #30 (`f7510796f`, carrying #29, closed as included), chain-viz #15 (`700951a6c`), #16, yolo #28; open: yolo #27, ycash-infra #96, #97, yew #78, x402-ycash #33 |
 | T-1 | Tests: unit, functional, cross-line parity | [ ] | [ ] | [ ] | [ ] | [ ] |
 | T-2 | Devnet and qualification harness | — | — | — | — | [ ] |
 | T-3 | Cost of post-quantum coinbase spends, measured | — | [ ] | — | — | [ ] |
 | T-4 | CI | [ ] | [ ] | [ ] | [ ] | [ ] |
 | T-5 | Full reindex of the fast-testnet chain | [ ] | [ ] | [ ] | — | — |
 | V | Verification tasks V-1..V-16 (§8 V) | [ ] | [ ] | [ ] | [ ] | [ ] |
-| W-1 | Docs, `docs/mapping.md`, AGENTS.md amendments, `repos.yaml` | — | — | — | — | [~] mapping rows and the AGENTS.md proposal in the workspace PR; `repos.yaml` waits for the release |
+| W-1 | Docs, `docs/mapping.md`, AGENTS.md amendments, `repos.yaml` | — | — | — | — | [x] mapping rows and the AGENTS.md amendment (approved 2026-12-13) in workspace #91; `repos.yaml` and the GitHub default branch wait for the release (PQ-D21) |
 | W-2 | Amend the documents that state D-Q-10 and the one-upgrade order (list in §8 W-2) | — | — | — | — | [ ] |
 | X-1 | Testnet migration | — | — | — | — | [ ] |
 | P-1 | Pool outreach | — | — | — | — | [ ] |
@@ -123,9 +124,9 @@ lines and in both crate forks: librustzcash6 #30, zakura-common-ycash #17, kogan
 ycash6 #225, each after two independent reviews and green CI. The **coinbase rule** (N-3, N-4, with
 the miner and wallet part of N-7) is merged on ycash-dd (#238) and ycash6 (#226, `6767548ec`) and open
 on kogany (#78), each with two independent reviews and a review of the fix commits; ycash-dd #239 (the
-consensus DoS level of the three refusals, matching ycash6) is open, and ycash-dd's step to `rpcversion`
-14 follows in a node pull request. The rule's heights are unset on every public network. The client
-updates are in review (C-1). N-5, N-6 (with M-4), N-8's fast-testnet heights and the testnet migration
+consensus DoS level of the three refusals, matching ycash6) is merged, and ycash-dd's step to `rpcversion`
+14 is open (#240). Sapling withdraw-only on ycash6 is in progress (pull request not opened yet). The
+rule's heights are unset on every public network. The client updates are partly merged (C-1). N-5, N-6 (with M-4), N-8's fast-testnet heights and the testnet migration
 (X-1) are not started.
 
 ### 2.1 Run log
@@ -191,7 +192,13 @@ changes.
   differences recorded in `docs/mapping.md` §19); ycash6 #226 and kogany #78 open. Two independent
   reviews performed on each line, and a review of the fix commits after them. ycash-dd #239 (the
   three refusals' consensus DoS level) open.
+- 2026-12-12: **workspace**: `upgrade/pqready` pushed in the workspace repository; revision 4 of this
+  plan, the `docs/mapping.md` rows, the contract generator through `rpcversion` 14 and the draft
+  release train in one pull request.
 - 2026-12-13: **lead architect decisions**, recorded in revision 5.
+  - **AGENTS.md:** the amendment of workspace #91 (rule 2: `upgrade/pqready` as the line being built,
+    the three branch IDs, `rpcversion` 12 to 14) is approved and applied with it; only `repos.yaml`
+    and the GitHub default branch wait for the release.
   - **PQ-D28 confirmed:** the wallet's automatic post-quantum mining key is created from step 2
     only, as the merged code does.
   - **PQ-D23, PQ-D24, PQ-D25 decided** as built: on regtest a Vault height alone implies PQREADY;
@@ -205,12 +212,10 @@ changes.
   - **YecWallet:** sending from a post-quantum address on the Balances tab stays blocked in this
     release (D-Q-20 stands); a later change lets the node price such sends.
 - 2026-12-13: **ycash6 #226 merged** (`6767548ec`): the coinbase rule is on ycash-dd and ycash6;
-  kogany #78 and ycash-dd #239 open. Client pull requests: yolo #28 and chain-viz #16 merged;
-  lightwalletd #29, #30, yecwallet-dd #29, yolo #27, chain-viz #15, ycash-infra #96, #97 open; YEW
-  and x402-ycash not opened yet.
-- 2026-12-12: **workspace**: `upgrade/pqready` pushed in the workspace repository; revision 4 of this
-  plan, the `docs/mapping.md` rows, the contract generator through `rpcversion` 14 and the draft
-  release train in one pull request.
+  kogany #78 open. Later the same day: ycash-dd #239 merged (`7f3dafdc9`); ycash-dd #240
+  (`rpcversion` 14) opened. Client pull requests merged: yecwallet-dd #29 (`baa459966`), lightwalletd
+  #30 (`f7510796f`, carrying #29, which was closed as included), chain-viz #15 (`700951a6c`) and #16,
+  yolo #28; open: yolo #27, ycash-infra #96, #97, yew #78, x402-ycash #33.
 
 ## 3. Decisions
 
@@ -234,13 +239,13 @@ considered, trade-offs, reasons, what would reverse it) in this directory before
 | PQ-D13 | The conflict between Sapling withdraw-only and coinbase is resolved through step 2 of the mining rule (option A of §4.3), stated as an ordering constraint: on every network the Sapling-withdraw-only height is at or above the step 2 height; from step 2, coinbase created earlier that is still unspent is released from forced shielding. Sapling withdraw-only has its own height parameter per network | **decided in direction** 2026-12-12; the byte-level rule is S-1's; a decision record is owed (W-1) | §4.3 |
 | PQ-D14 | Upgrade identity: branch ID `0x50515231` for PQREADY; a separate ID for the slow testnet profile; PQREADY sits directly before Vault in every line's upgrade list; `pqFalconHeight` stays a separate parameter, read relative to PQREADY. F1 is an ordering constraint: `librustzcash6` and the common fork know the ID before any block is built in a PQREADY-only epoch (met: librustzcash6 #30, zakura-common-ycash #17) | **decided** 2026-12-12 (the lead architect confirmed the ID and the slot before Vault). The collision check against other Zcash-family chains is still owed (§15) | §5 |
 | PQ-D15 | The base branch where a repository has no `upgrade/yugen`. ycash-dd: `upgrade/pqready` cut from `upgrade/vault`, carrying the slot and the mining rule only (no Yugen, no Sapling withdraw-only; N-6 does not apply). ycash-dd is brought to par as far as it goes; ycash6 and kogany are the live nodes. The other repositories without `upgrade/yugen` (hawkeye, ycash-infra, yb-calibration, the two sites) stay open: the inventory finds most of them need no code change | ycash-dd: **decided** 2026-12-12; the rest **open** | §8 B-1; inventory §4, §12 |
-| PQ-D16 | Release version and `rpcversion`. The release is **6.25.0-beta6** (koganyd matching), carrying the slot, both mining steps, Sapling withdraw-only and the client updates, with VAULT and YUGEN included. `rpcversion` steps from 13 to **14** on all three node lines (the `pqcoinbase` object in `getblocktemplate` and `getcoinbasetemplatefor`, the `PQReady` upgrades entry, the changed messages; no `yed_*`, `vault_*`, `set_*` or `yugen_*` shape change); every client accepts 14. ycash-dd moves to 14 too (decided 2026-12-13; a node pull request follows, in progress; it still reports 11). Sapling withdraw-only stays in this release; koganyd's tag is `v1.9.0-ycash.beta6` | **decided** 2026-12-12, extended 2026-12-13 | §8 N-7; §13 item 7; `rpc-contract-delta.md` §4.17 |
+| PQ-D16 | Release version and `rpcversion`. The release is **6.25.0-beta6** (koganyd matching), carrying the slot, both mining steps, Sapling withdraw-only and the client updates, with VAULT and YUGEN included. `rpcversion` steps from 13 to **14** on all three node lines (the `pqcoinbase` object in `getblocktemplate` and `getcoinbasetemplatefor`, the `PQReady` upgrades entry, the changed messages; no `yed_*`, `vault_*`, `set_*` or `yugen_*` shape change); every client accepts 14. ycash-dd moves to 14 too (decided 2026-12-13; ycash-dd #240, open; it still reports 11). Sapling withdraw-only stays in this release; koganyd's tag is `v1.9.0-ycash.beta6` | **decided** 2026-12-12, extended 2026-12-13 | §8 N-7; §13 item 7; `rpc-contract-delta.md` §4.17 |
 | PQ-D17 | Pool outreach: who is contacted, what commitment is sought before step 2 has a height | **open** | §8 P-1 |
 | PQ-D18 | Which coins the step 1 exemption covers: by the **spend's height** alone. Any post-quantum coinbase coin, whenever mined, spends without shielding once the spending block (or, in the mempool, the next block) is at or above step 1; no coin-height test | **decided** 2026-12-12 | coinbase record §8 q.6; §8 N-3 |
 | PQ-D19 | "Activated but not armed" for VAULT: the exact meaning for the primitive, the wYEC template and the YED module, and the act that arms each | **open** | — |
 | PQ-D20 | kogany's coinbase rule diverges from upstream Zakura's (shield-first for post-quantum coinbase): how each upstream sync is checked for it | **open** | coinbase record §3.2 |
 | PQ-D22 | The grace period: the span between the step 1 and step 2 heights exists to let pools get ready **and** to preserve fast-testnet history; the two heights are separate consensus parameters per network; a network with no step 2 height never enforces step 2; on an existing testnet the step 2 height is set above the tip. **Step 1 has its own height parameter per network:** it is never below the PQREADY height, equals it on a network that activates PQREADY in the future, and on a chain where Vault is already active it is set above the tip, so that binaries already running there are not forked off by a relaxation that applies from a past height | **decided** 2026-12-12 (the step 1 height with the grace period) | coinbase record §1 item 4, §1.1; §8 N-3. The record's step 1 sentence was amended to match on 2026-12-12 (record §1.2) |
-| PQ-D21 | Branches. `upgrade/pqready` is pushed equal to `upgrade/yugen` (ycash-dd: `upgrade/vault`) and the work arrives as pull requests. After the 6.25.0-beta6 release `upgrade/pqready` becomes the line being built and the GitHub default branch in every repository; `upgrade/yugen` and `upgrade/vault` are kept as records. `repos.yaml` and AGENTS.md move with that switch, not before | **decided** 2026-12-12 | §8 B-1, W-1; §15 |
+| PQ-D21 | Branches. `upgrade/pqready` is pushed equal to `upgrade/yugen` (ycash-dd: `upgrade/vault`) and the work arrives as pull requests. After the 6.25.0-beta6 release `upgrade/pqready` becomes the line being built and the GitHub default branch in every repository; `upgrade/yugen` and `upgrade/vault` are kept as records. AGENTS.md names `upgrade/pqready` as the line being built from 2026-12-13 (the amendment approved that day); `repos.yaml` and the GitHub default branch move with the release, not before | **decided** 2026-12-12; AGENTS.md part 2026-12-13 | §8 B-1, W-1; §15 |
 | PQ-D23 | Regtest convenience, built into the merged slot work (N-1) on all three lines. On regtest, setting the Vault height alone implies PQREADY at the same height, so the harness entry points the inventory lists (about 40 files across 11 repositories) stay unchanged; on every other network "Vault set, PQREADY unset" is refused at start | **decided** 2026-12-13 (as built) | §5.2 |
 | PQ-D24 | What moves with the signatures, as built in the merged slot work: `OP_CHECKSEQUENCEVERIFY` and the BIP68 sequence locks stay with VAULT; the `TX_PQCHANNEL` template moves to PQREADY with `TX_PQPKH` (both node maps agree: its lock is `OP_CHECKLOCKTIMEVERIFY`) | **decided** 2026-12-13 (as built) | §4.1.4 |
 | PQ-D25 | Schedule rules for the new slot, as built in the merged slot work: the v4-only rule (quantum spec R-A3) starts at PQREADY; PQREADY requires Sapling at or below it and excludes NU5 and later; Vault requires PQREADY at or below it; two activation heights are equal or far enough apart for wallets (F3; the minimum gap is set in S-1) | **decided** 2026-12-13 (as built); the minimum gap is still S-1's | §5.3 |
@@ -1038,8 +1043,8 @@ silently; the chunk named in "Blocks" does not close before it.
   *Acceptance:* `docs/mapping.md` gains a section for the split, with a row for each mismatch
   found, cited at the pins; `docs/plans/README.md` lists this plan; the decision records for
   PQ-D1 and for every open decision as it is taken are in this directory; `repos.yaml` moves
-  branches of record only on the lead architect's word; **AGENTS.md amendments are proposed in
-  this plan and applied when the first implementation chunk opens, not before**:
+  branches of record only on the lead architect's word; **the AGENTS.md amendments below were
+  proposed here and applied, with the lead architect's approval, in workspace #91 (2026-12-13)**:
 
   | AGENTS.md today | Proposed amendment |
   |---|---|
@@ -1239,9 +1244,9 @@ in §2 before the tag; none of them sets a mainnet height.
 | RC-4 | **A non-post-quantum `-mineraddress` is refused once the next block is at step 2** | A node started with a P2PKH, P2SH or Sapling `-mineraddress` refuses to start when the next block's height is at or above step 2, with the message the contract names, on ycashd and koganyd; before that height it starts and refuses only the template at step 2. A test shows each case on each live node. The release notes tell node operators that a node with a non-post-quantum `-mineraddress` cannot start once the next block is at step 2 |
 | RC-5 | **Branch ID collision check** | `0x50515231` and the slow profile's PQREADY ID are compared with the branch IDs of Zcash, Ycash and the other Zcash-family chains, every network magic and every shadow ID in the three lines; the result is recorded in this plan. **Still owed** |
 | RC-6 | **A real fast-testnet sync through 510,400** | A node on the release build syncs the existing fast-testnet chain from genesis through 510,400 and on to the tip, on ycash6 and on kogany, ending on the tip hash the running network reports (the chain-level half of T-5). **Still owed**: the evidence so far is regtest (Q1) and the mixed regtest run |
-| RC-7 | **`rpcversion` 14 everywhere** | ycash6, kogany and ycash-dd report 14; `make spec-check` passes against the release commits (a node whose `doc/yellowback-rpc.md` title still says 11 for its CI's pinned generator is read as the line its contract copy and `doc/yugen-node.md` or `doc/pqready.md` state: the bridge in `scripts/extract_spec.py`); every client in the release train accepts 14 |
+| RC-7 | **`rpcversion` 14 everywhere** | ycash6, kogany and ycash-dd report 14; `make spec-check` passes against the release commits (a node whose `doc/yellowback-rpc.md` title still says 11 for its CI's pinned generator is read as the line its `YELLOWBACK_RPC_VERSION` reports: the bridge in `scripts/extract_spec.py`); every client in the release train accepts 14. ycash-dd's move (#240) sets its title to 14; its `doc/pqready.md` must then say "`rpcversion` is **14**" (the guide's own text, and the documents' fallback where a check has no `src/rpc`), and lightwalletd's fixture `testdata/yellowback/contract.json`, which follows ycash-dd's contract, must move to 14 in the same window, or `spec-copies` on `upgrade/pqready` fails |
 | RC-7a | **The lightwalletd image that accepts `rpcversion` 14** | It is deployed before or together with the 6.25 nodes on every network that runs it, so the light-wallet service never meets a node it refuses |
 | RC-7b | **ycash-infra's image workflows** | They accept `upgrade/pqready` and the v6.25.x versions before any image of this release is built |
 | RC-8 | **The release train** | `releases/v6.25.0-beta6.yaml` has every placeholder filled with a merged commit on `upgrade/pqready` and `scripts/release-train.py check --online` passes (from 6.25 it looks for the commits on `upgrade/pqready`) |
 | RC-9 | **Public texts** | Release notes and the two miner guides say: no PQREADY height on mainnet; no step 1 or step 2 height on any public network before this release; the fast testnet's staged heights as compiled; Sapling is safe today; nothing implies otherwise (G-11) |
-| RC-10 | **After the release** | `upgrade/pqready` becomes the GitHub default branch in every repository and the line `repos.yaml` and AGENTS.md name (PQ-D21); `upgrade/yugen` and `upgrade/vault` are kept as records |
+| RC-10 | **After the release** | `upgrade/pqready` becomes the GitHub default branch in every repository and the branch `repos.yaml` records (PQ-D21; AGENTS.md already names it, 2026-12-13); `upgrade/yugen` and `upgrade/vault` are kept as records |
