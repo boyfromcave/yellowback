@@ -1,0 +1,51 @@
+# DRAFT, a skeleton train (scripts/release-train.py: any `placeholder` makes it one; `pins` refuses it): the
+# 6.25.0-beta6 release of the PQREADY line (docs/plans/pqready/pqready-plan.md, PQ-D16, release checklist §15).
+# Content: the PQREADY slot (librustzcash6 #30, zakura-common-ycash #17, kogany #77, ycash6 #225, merged), the
+# two-step coinbase rule (ycash6 #226 merged as 6767548ec; kogany #78 open), Sapling withdraw-only and the
+# client updates, with VAULT and YUGEN included (Sapling withdraw-only stays in this release, 2026-12-13). rpcversion 14 on every node line. Every pin below is a placeholder
+# until its repository's PQREADY work is merged on upgrade/pqready, except the two crate-fork pins, which are the
+# revs the node lines' Cargo.toml name on upgrade/pqready today and are confirmed at the cut, and hawkeye and wyec,
+# which need no change (the inventory). The PQREADY line follows the Yugen line's train rules: ycash-dd leaves the
+# train (its upgrade/pqready carries the slot and the coinbase rule only, no Yugen; it gets a pairing tag
+# vault-params/v6.25.0-beta6 on its upgrade/pqready, recorded here when it is placed), kogany, its crate fork and the
+# bundler join it. `check --online` looks for each commit on upgrade/pqready (from 6.25) or repos.yaml's branch.
+# The fast testnet's step 1, step 2 and Sapling-withdraw-only heights (PQ-D29) are to be compiled into the nodes
+# (release checklist RC-2); the `testnet:` section has no keys for them yet.
+release:
+  version: 6.25.0-beta6
+  rpcversion: 14           # PQ-D16: 13 -> 14 on ycash6 and kogany (pqcoinbase in getblocktemplate / getcoinbasetemplatefor); no yed_* shape change; ycash-dd (out of the train) moves to 14 too
+  workspace: placeholder   # the workspace upgrade/pqready commit whose generated copies the clients carry (make spec-check-pqready)
+testnet:
+  fast-vault-height: 510400  # testnet-yb-fast's UPGRADE_VAULT height, unchanged; PQREADY shares it (PQ-D9)
+  fast-set-id: none          # no fast attestor set ceremony in this release
+  slow-vault-height: none
+  slow-set-id: none
+  bundle-height: placeholder # H_B of the state bundle the release pins; restarted on the new build before step 1 (release checklist RC-1)
+ycash6:
+  commit: placeholder      # upgrade/pqready: #226 (coinbase rule, 6767548ec) merged; version 6.25.0-beta6 and notes to come
+  tag: v6.25.0-beta6
+librustzcash6:
+  commit: 97476c8f4190bcf6ef394548d540b27a54d58fe7  # ycash6's Cargo.toml [patch.crates-io] rev on upgrade/pqready (on librustzcash6 upgrade/pqready, #30); confirm at the cut
+lightwalletd-dd:
+  commit: placeholder      # upgrade/pqready (not yet cut): accept rpcversion 14
+yecwallet-dd:
+  commit: placeholder      # upgrade/pqready (not yet cut): accept rpcversion 14, PQREADY labels, bundles the ycashd of ycash6.commit
+yew:
+  commit: placeholder      # upgrade/pqready: the PQREADY branch ID in the signer tables, the librustzcash6 re-pin, rpcversion 14
+yolo:
+  commit: placeholder      # upgrade/pqready: step 2 (post-quantum miners only, the pqcoinbase signal), rpcversion 14
+chain-viz:
+  commit: placeholder      # upgrade/pqready: README text only (inventory §12); the tip it is tested at
+x402-ycash:
+  commit: placeholder      # upgrade/pqready: light/ re-pin to librustzcash6, rpcversion 14
+hawkeye:
+  commit: 7029cbb33f9bac8c811161b38e947ad44e726b17  # upgrade/vault, unchanged since 6.24.1-beta6: acts only on vaults, signs under the node's next-block ID
+wyec:
+  commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5  # hawkeye's pin at hawkeye.commit
+kogany:
+  commit: placeholder      # upgrade/pqready after #78 (coinbase rule), YED_RPC_VERSION 14, version and notes
+  tag: v1.9.0-ycash.beta6   # the lead architect, 2026-12-13
+zakura-common-ycash:
+  commit: b4ab34e0d23b53bd7f695081c66e5883bf8cf92d  # kogany's [patch.crates-io] rev on upgrade/pqready (on zakura-common-ycash upgrade/pqready, #17); confirm at the cut
+yugen-bundler:
+  commit: placeholder      # the bundler release tested with this train

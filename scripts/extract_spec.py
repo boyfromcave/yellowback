@@ -204,13 +204,35 @@ THE BETA3 LINE  (the prefix line after the beta3 run, docs/plans/beta3/beta3-pla
 
 THE BETA4 LINE  (the beta3 line after tag v2, docs/plans/beta4/price-feed.md section 4.3, D-T9; `--write-beta4` /
   `--check-beta4`, `make spec-beta4` / `make spec-check-beta4`)
-  The line is `beta4` when the rpc doc's title states rpcversion >= 11 (EXTRACT_SPEC_LINE=beta4 forces it).
+  The line is `beta4` when the rpc doc's title states rpcversion 11 (EXTRACT_SPEC_LINE=beta4 forces it; 12 and above
+  are the lines below).
   Spec   the beta3 line's spec copy, unchanged.
   Contract  the beta3 contract of the tree's rpc doc (without its rpcversion-10 test), then the `### 4.14` section of
          docs/plans/beta4/rpc-contract-delta.md (PLAN_BETA4) applied as the beta3 delta is: `yed_gettag` gains
          `payoutScheme` (its `version` is 1 or 2), `yed_getinfo.rpcversion` becomes 11; payee and payout address
          fields keep their shape (a string, now possibly a post-quantum address).
   Trees  as the beta3 line, with 11 in place of 10.
+
+THE YUGEN, FREE-MOVEMENT AND PQREADY LINES  (rpcversion 12, 13 and 14: the Yugen RPCs, Yugen free movement, the
+  PQREADY coinbase rule; docs/plans/pqready/rpc-contract-delta.md, PLAN_LATER; `--write-<line>` / `--check-<line>`,
+  `make spec-<line>` / `make spec-check-<line>` for <line> = yugen, freemove, pqready; LATER_LINES)
+  The line is `yugen` when the rpc doc's title states rpcversion 12, `freemove` at 13, `pqready` at 14 and above
+  (EXTRACT_SPEC_LINE forces one).
+  Spec   the beta4 line's spec copy, unchanged.
+  Contract  the contract of the line before (beta4 for `yugen`, without its rpcversion test), then the line's own
+         section of PLAN_LATER (`### 4.15`, `### 4.16`, `### 4.17`) applied as the beta4 delta is. No `yed_*` field
+         changes shape in any of the three; `yed_getinfo.rpcversion` becomes 12, 13 or 14. The section's heading
+         must state the line's rpcversion.
+  Trees  as the beta4 line, with the line's rpcversion in place of 11; kogany gets ycash6's copies on each.
+         YecWallet's copy is ycash6's contract on these lines (the node it bundles; lightwalletd's fixture stays
+         ycash-dd's), in plain --check and in --check-<line>.
+  Bridge  a node tree whose rpc doc title still says 11 (its CI pins a generator whose newest line is beta4) while
+         its node reports 12, 13 or 14 (YELLOWBACK_RPC_VERSION in src/rpc/yellowback.cpp) is read as that line by
+         the workspace's checks and writes (tree_line, tree_contract_text): a copy behind the node is STALE and
+         --write-<line> moves it. A tree without src/rpc falls back to doc/pqready.md ("`rpcversion` is **N**"),
+         then doc/yugen-node.md (the highest "rpcversion N"), and its copy must state that N. contract_text itself
+         still follows the title, so a node CI that calls it is unchanged.
+         A client copy above the line being checked is skipped and said so (it is checked on its own line).
 
 WORKTREES
   EXTRACT_SPEC_NODE_DIR / EXTRACT_SPEC_NODE6_DIR / EXTRACT_SPEC_WALLET_DIR / EXTRACT_SPEC_LWD_DIR / EXTRACT_SPEC_KOGANY_DIR
@@ -259,6 +281,19 @@ BETA3_RPCVERSION = 10    # the first rpcversion of the beta3 line (no yed_* shap
 PLAN_BETA4 = os.path.join(ROOT, "docs", "plans", "beta4", "rpc-contract-delta.md")
 SECTION_BETA4 = "4.14"
 BETA4_RPCVERSION = 11    # the first rpcversion of the beta4 line (yed_gettag.payoutScheme; post-quantum payees)
+# The lines after beta4, one delta file with one section per step, each on the one before (THE YUGEN, FREE-MOVEMENT
+# AND PQREADY LINES): (line, its rpcversion, its section). No yed_* shape changes in any of them.
+PLAN_LATER = os.path.join(ROOT, "docs", "plans", "pqready", "rpc-contract-delta.md")
+LATER_LINES = (
+    ("yugen", 12, "4.15"),      # the Yugen RPCs (ycash6 doc/yugen-node.md Y-6)
+    ("freemove", 13, "4.16"),   # Yugen free movement: yugen_getinfo's pool cap fields, the template's record run
+    ("pqready", 14, "4.17"),    # the PQREADY coinbase rule: pqcoinbase in getblocktemplate / getcoinbasetemplatefor
+)
+LATER_NAMES = tuple(name for name, _, _ in LATER_LINES)
+# The lines whose spec copy is the quantum line's, and the lines on which kogany carries ycash6's copies.
+QUANTUM_SPEC_LINES = ("quantum", "fees", "prefix", "beta3", "beta4") + LATER_NAMES
+KOGANY_LINES = ("fees", "prefix", "beta3", "beta4") + LATER_NAMES
+ALL_LINES = ("harden", "upgrade", "interm") + QUANTUM_SPEC_LINES
 NODE_DIR = os.environ.get("EXTRACT_SPEC_NODE_DIR") or os.path.join(ROOT, "ycash-dd")
 WALLET_DIR = os.environ.get("EXTRACT_SPEC_WALLET_DIR") or os.path.join(ROOT, "yecwallet-dd")
 LWD_DIR = os.environ.get("EXTRACT_SPEC_LWD_DIR") or os.path.join(ROOT, "lightwalletd-dd")
@@ -674,14 +709,17 @@ def commands_from_rpcdoc(path, rel=RPCDOC_REL):
 
 
 def doc_line(rpcdoc_path):
-    """`harden`, `upgrade`, `interm`, `quantum`, `fees`, `prefix`, `beta3` or `beta4`: EXTRACT_SPEC_LINE when set, else
+    """One of ALL_LINES (`harden` … `beta4`, then `yugen`, `freemove`, `pqready`): EXTRACT_SPEC_LINE when set, else
     from the rpc doc's title rpcversion."""
     forced = os.environ.get("EXTRACT_SPEC_LINE")
     if forced:
-        if forced not in ("harden", "upgrade", "interm", "quantum", "fees", "prefix", "beta3", "beta4"):
-            die("EXTRACT_SPEC_LINE must be harden, upgrade, interm, quantum, fees, prefix, beta3 or beta4, not %r" % forced)
+        if forced not in ALL_LINES:
+            die("EXTRACT_SPEC_LINE must be one of %s, not %r" % (", ".join(ALL_LINES), forced))
         return forced
     v = rpcdoc_version(rpcdoc_path)
+    for name, ver, _ in reversed(LATER_LINES):
+        if v is not None and v >= ver:
+            return name
     if v is not None and v >= BETA4_RPCVERSION:
         return "beta4"
     if v is not None and v >= BETA3_RPCVERSION:
@@ -728,6 +766,8 @@ def contract_text_upgrade(lines, lines_v3, rpcdoc_path, rpcdoc_rel):
 
 def contract_text(lines, lines_v3=None, rpcdoc_path=RPCDOC, rpcdoc_rel=RPCDOC_REL):
     line = doc_line(rpcdoc_path)
+    if line in LATER_NAMES:
+        return contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel)
     if line == "beta4":
         return contract_text_beta4(lines, lines_v3, rpcdoc_path, rpcdoc_rel)
     if line == "beta3":
@@ -956,6 +996,7 @@ OVERLAY_LINES = {   # line -> (the check/write command names, the word in messag
     "beta3": ("spec-check-beta3", "spec-beta3", "beta3", "--write-beta3"),
     "beta4": ("spec-check-beta4", "spec-beta4", "beta4", "--write-beta4"),
 }
+OVERLAY_LINES.update({name: ("spec-check-%s" % name, "spec-%s" % name, name, "--write-%s" % name) for name in LATER_NAMES})
 OVERLAY_COPY_MIN = {   # line -> the rpcversion a client contract copy must state to be checked on it (below: skipped)
     "quantum": QUANTUM_RPCVERSION,
     "fees": FEES_RPCVERSION,
@@ -963,6 +1004,7 @@ OVERLAY_COPY_MIN = {   # line -> the rpcversion a client contract copy must stat
     "beta3": BETA3_RPCVERSION,
     "beta4": BETA4_RPCVERSION,
 }
+OVERLAY_COPY_MIN.update({name: ver for name, ver, _ in LATER_LINES})
 
 
 def client_copy_lags_by_one(cver, node_ver):
@@ -990,7 +1032,7 @@ def check_interm(lines, lines_v3, write=False, line="interm"):
     node, node6, wallet, lwd = (d[k] for k in INTERM_TREES)
     rel = lambda p: os.path.relpath(p, ROOT)
     # the quantum and fees lines carry the in-term spec copy unchanged
-    spec = spec_text_quantum() if line in ("quantum", "fees", "prefix", "beta3", "beta4") else spec_text_interm(read_plan(PLAN_UPGRADE), read_plan_interm())
+    spec = spec_text_quantum() if line in QUANTUM_SPEC_LINES else spec_text_interm(read_plan(PLAN_UPGRADE), read_plan_interm())
     copy_min = OVERLAY_COPY_MIN.get(line)
     checks, skipped = [], []
 
@@ -999,44 +1041,59 @@ def check_interm(lines, lines_v3, write=False, line="interm"):
         if not os.path.isdir(tree):
             skipped.append("%s (no such tree)" % rel(tree))
             return None
-        if doc_line(doc) != line:
+        if tree_line(doc) != line:
             skipped.append("%s (its rpc doc is rpcversion %s, not the %s line)" % (rel(tree), rpcdoc_version(doc), word))
             return None
         return doc
 
+    def client(tree, sub, text):
+        if tree is None:
+            return
+        if not os.path.isdir(tree):
+            skipped.append("%s (no such tree)" % rel(tree))
+            return
+        path = os.path.join(tree, *sub)
+        cver = copy_version(path) if copy_min is not None and not write else None
+        if cver is not None and cver < copy_min:
+            # a client tree not yet on the line, skipped by the check as a node tree below it is (its
+            # own contract copy states the rpcversion it was generated for; a missing copy is still checked).
+            # The write never skips: it is how a client copy moves onto the line.
+            skipped.append("%s (its contract copy is rpcversion %d, not the %s line)" % (rel(tree), cver, word))
+            return
+        if cver is not None and cver > copy_min:
+            # a client already past the line (e.g. a YecWallet copy of a later line under --check-beta4): it is
+            # checked on its own line, not compared with this line's contract
+            skipped.append("%s (its contract copy is rpcversion %d, past the %s line)" % (rel(tree), cver, word))
+            return
+        checks.append((path, text))
+
+    # From rpcversion 12 YecWallet carries ycash6's contract (main(), the same rule); lightwalletd ycash-dd's.
+    wallet_follows6 = line in LATER_NAMES
     doc = node_line(node) if node else None
     if doc is not None:
-        text = contract_text(lines, lines_v3, doc, RPCDOC_REL)
+        text = tree_contract_text(lines, lines_v3, doc, RPCDOC_REL)
         checks += [(os.path.join(node, "doc", "yellowback-spec.md"), spec),
                    (os.path.join(node, "doc", "yellowback-rpc-contract.json"), text)]
-        for tree, sub in ((wallet, ("docs", "yellowback-rpc-contract.json")),
-                          (lwd, ("testdata", "yellowback", "contract.json"))):
-            if tree is None:
-                continue
-            if not os.path.isdir(tree):
-                skipped.append("%s (no such tree)" % rel(tree))
-                continue
-            path = os.path.join(tree, *sub)
-            cver = copy_version(path) if copy_min is not None and not write else None
-            if cver is not None and cver < copy_min:
-                # a client tree not yet on the line, skipped by the check as a node tree below it is (its
-                # own contract copy states the rpcversion it was generated for; a missing copy is still checked).
-                # The write never skips: it is how a client copy moves onto the line.
-                skipped.append("%s (its contract copy is rpcversion %d, not the %s line)" % (rel(tree), cver, word))
-                continue
-            checks.append((path, text))
+        for tree, sub in (() if wallet_follows6 else ((wallet, ("docs", "yellowback-rpc-contract.json")),)) + \
+                ((lwd, ("testdata", "yellowback", "contract.json")),):
+            client(tree, sub, text)
     if node6:
         doc6 = node_line(node6)
         if doc6 is not None:
+            contract6 = tree_contract_text(lines, lines_v3, doc6, RPCDOC6_REL)
             checks += [(os.path.join(node6, "doc", "yellowback-spec.md"), spec),
-                       (os.path.join(node6, "doc", "yellowback-rpc-contract.json"),
-                        contract_text(lines, lines_v3, doc6, RPCDOC6_REL))]
-            if line in ("fees", "prefix", "beta3", "beta4"):
-                # kogany carries ycash6's fees-line (and prefix-, beta3- and beta4-line) copies byte for byte (WRITES; same skip-if-no-crate rule)
-                kogany, kogany_skipped = kogany_outputs(checks[-2][1], checks[-1][1])
+                       (os.path.join(node6, "doc", "yellowback-rpc-contract.json"), contract6)]
+            if wallet_follows6:
+                client(wallet, ("docs", "yellowback-rpc-contract.json"), contract6)
+            if line in KOGANY_LINES:
+                # kogany carries ycash6's fees-line (and every later line's) copies byte for byte (WRITES; same skip-if-no-crate rule)
+                kogany, kogany_skipped = kogany_outputs(spec, contract6)
                 checks += kogany
                 if kogany_skipped:
                     skipped.append(kogany_skipped)
+    if wallet_follows6 and wallet and not any(p.startswith(os.path.join(node6 or "\0", "")) for p, _ in checks):
+        # YecWallet's copy is ycash6's contract on this line: without ycash6 on it there is nothing to compare with
+        skipped.append("%s (its contract is ycash6's on the %s line, and no ycash6 tree is on it)" % (rel(wallet), word))
     if write:
         for s_ in skipped:
             print("%s: skipped %s" % (wr, s_))
@@ -1334,18 +1391,106 @@ def contract_text_beta3(lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=
 
 # ── the beta4 line (the beta3 line after tag v2, beta4 price-feed plan §4.3) ─────────────────
 
-def contract_text_beta4(lines, lines_v3, rpcdoc_path, rpcdoc_rel):
-    """The beta4 line: the beta3 contract of the doc with the beta4 delta applied (THE BETA4 LINE)."""
+def contract_text_beta4(lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=True):
+    """The beta4 line: the beta3 contract of the doc with the beta4 delta applied (THE BETA4 LINE).
+    check_version=False: a later line's base (the yugen line), whose doc states its own rpcversion."""
     if not os.path.exists(PLAN_BETA4):
         die("the beta4 line needs %s" % os.path.relpath(PLAN_BETA4, ROOT))
     delta = overlay_delta(read_plan(PLAN_BETA4), PLAN_BETA4, SECTION_BETA4)
     doc_ver = rpcdoc_version(rpcdoc_path)
-    if doc_ver != delta[0]:
+    if check_version and doc_ver != delta[0]:
         die("%s states rpcversion %s; %s %s states %d"
             % (rpcdoc_path, doc_ver, os.path.relpath(PLAN_BETA4, ROOT), SECTION_BETA4, delta[0]))
     doc = json.loads(contract_text_beta3(lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=False))
     doc = apply_overlay(doc, rpcdoc_path, PLAN_BETA4, SECTION_BETA4, delta)
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+# ── the lines after beta4: yugen (12), freemove (13), pqready (14) ──────────────────────────────
+
+def contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=True):
+    """A line of LATER_LINES: the contract of the line before it (beta4 for the first) with this line's section of
+    PLAN_LATER applied (THE YUGEN, FREE-MOVEMENT AND PQREADY LINES). check_version=False: a later line's base."""
+    idx = LATER_NAMES.index(line)
+    _, ver, section = LATER_LINES[idx]
+    rel = os.path.relpath(PLAN_LATER, ROOT)
+    if not os.path.exists(PLAN_LATER):
+        die("the %s line needs %s" % (line, rel))
+    delta = overlay_delta(read_plan(PLAN_LATER), PLAN_LATER, section)
+    if delta[0] != ver:
+        die("%s %s states rpcversion %d; the %s line is %d" % (rel, section, delta[0], line, ver))
+    doc_ver = rpcdoc_version(rpcdoc_path)
+    if check_version and doc_ver != ver:
+        die("%s states rpcversion %s; %s %s states %d" % (rpcdoc_path, doc_ver, rel, section, ver))
+    if idx == 0:
+        base = contract_text_beta4(lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=False)
+    else:
+        base = contract_text_later(LATER_NAMES[idx - 1], lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=False)
+    doc = apply_overlay(json.loads(base), rpcdoc_path, PLAN_LATER, section, delta)
+    return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+# ── the bridge: a node tree whose rpc doc title still says 11 while the node reports 12..14 ─────────
+
+# The C++ nodes' CI pins this generator at a commit (ycash6 .github/workflows/yellowback-tests.yml YB_WORKSPACE_COMMIT)
+# whose newest line is beta4, and its Yugen bridge requires doc/yellowback-rpc.md's title to stay at 11 while the node
+# reports 12, 13 or 14 (the yed_* contract is the beta4 line's with the two rpcversion fields moved). Until the node
+# moves its title and that pin together, the workspace's own checks read such a tree as the line its node reports.
+# The evidence is what the node reports: YELLOWBACK_RPC_VERSION in src/rpc/yellowback.cpp, the source the node CI's
+# bridge reads (BRIDGE_SOURCE). The contract copy is never evidence: a copy behind the source is then STALE, and
+# --write-<line> can move it. Only a tree without that source (a sparse copy of doc/ alone) falls back to its
+# documents, doc/pqready.md first ("`rpcversion` is **N**"), then doc/yugen-node.md ("rpcversion N", a history line:
+# the highest N it names); the copy must then state that N.
+BRIDGE_SOURCE = os.path.join("src", "rpc", "yellowback.cpp")
+BRIDGE_SOURCE_RE = re.compile(r"static const int YELLOWBACK_RPC_VERSION\s*=\s*(\d+)\s*;")
+BRIDGE_DOCS = (("pqready.md", r"`rpcversion` is \*\*(\d+)\*\*"), ("yugen-node.md", r"\brpcversion (\d+)\b"))
+
+
+def node_source_version(rpcdoc_path):
+    """YELLOWBACK_RPC_VERSION of the tree that holds rpcdoc_path (its doc/ is <tree>/doc), or None without the source."""
+    tree = os.path.dirname(os.path.dirname(rpcdoc_path))
+    try:
+        with open(os.path.join(tree, BRIDGE_SOURCE), encoding="utf-8") as f:
+            m = BRIDGE_SOURCE_RE.search(f.read())
+    except OSError:
+        return None
+    return int(m.group(1)) if m else None
+
+
+def bridge_version(rpcdoc_path):
+    """The rpcversion (12..14) a tree reports while its rpc doc's title still says 11, or None (see above)."""
+    if doc_line(rpcdoc_path) != "beta4" or os.environ.get("EXTRACT_SPEC_LINE"):
+        return None
+    later = [ver for _, ver, _ in LATER_LINES]
+    v = node_source_version(rpcdoc_path)
+    if v is not None:
+        return v if v in later else None
+    d = os.path.dirname(rpcdoc_path)
+    for name, pattern in BRIDGE_DOCS:
+        try:
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                named = [int(n) for n in re.findall(pattern, f.read()) if int(n) in later]
+        except OSError:
+            continue
+        if named:
+            v = max(named)
+            return v if copy_version(os.path.join(d, "yellowback-rpc-contract.json")) == v else None
+    return None
+
+
+def tree_line(rpcdoc_path):
+    """The line of a node tree for the workspace's checks: doc_line, or the bridged line (bridge_version)."""
+    v = bridge_version(rpcdoc_path)
+    return next(name for name, ver, _ in LATER_LINES if ver == v) if v is not None else doc_line(rpcdoc_path)
+
+
+def tree_contract_text(lines, lines_v3, rpcdoc_path, rpcdoc_rel):
+    """contract_text, or for a bridged tree the contract of the line its node reports (the beta4 contract with
+    yed_getinfo.rpcversion and the top-level rpcversion at that number: no yed_* shape changes in 12..14)."""
+    line = tree_line(rpcdoc_path)
+    if line in LATER_NAMES and doc_line(rpcdoc_path) == "beta4":
+        return contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=False)
+    return contract_text(lines, lines_v3, rpcdoc_path, rpcdoc_rel)
 
 
 # ── main ───────────────────────────────────────────────────────────────────────────────────
@@ -1433,14 +1578,29 @@ def check_upgrade(lines, lines_v3, write=False):
     return 0
 
 
+def wallet_follows_node6():
+    """Plain --check: whether YecWallet's copy is ycash6's contract (ycash6's tree is on a line of rpcversion 12+)."""
+    return tree_line(RPCDOC6) in LATER_NAMES
+
+
+def client_reference_version(is_wallet, wallet_follows6):
+    """The rpcversion a client copy is measured against for the one-behind skip: the node whose contract it carries
+    (ycash6 for YecWallet from rpcversion 12, else ycash-dd), bridged (bridge_version) or by its title."""
+    node_doc = RPCDOC6 if is_wallet and wallet_follows6 else RPCDOC
+    return bridge_version(node_doc) or rpcdoc_version(node_doc)
+
+
+LATER_MODES = tuple("--%s-%s" % (act, name) for name in LATER_NAMES for act in ("check", "write"))
+
+
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "--write"
     if mode not in ("--write", "--check", "--check-workspace", "--check-upgrade", "--write-upgrade", "--check-in-term", "--write-in-term",
                     "--check-quantum", "--write-quantum", "--check-fees", "--write-fees", "--check-prefix", "--write-prefix",
-                    "--check-beta3", "--write-beta3", "--check-beta4", "--write-beta4"):
+                    "--check-beta3", "--write-beta3", "--check-beta4", "--write-beta4") + LATER_MODES:
         die("usage: extract_spec.py [--write|--check|--check-workspace|--check-upgrade|--write-upgrade|--check-in-term|--write-in-term"
             "|--check-quantum|--write-quantum|--check-fees|--write-fees|--check-prefix|--write-prefix|--check-beta3|--write-beta3"
-            "|--check-beta4|--write-beta4]")
+            "|--check-beta4|--write-beta4|%s]" % "|".join(LATER_MODES))
     lines = read_plan()
     lines_v3 = read_plan_v3()
     if mode in ("--check-upgrade", "--write-upgrade"):
@@ -1457,6 +1617,8 @@ def main(argv):
         return check_interm(lines, lines_v3, write=mode == "--write-beta3", line="beta3")
     if mode in ("--check-beta4", "--write-beta4"):
         return check_interm(lines, lines_v3, write=mode == "--write-beta4", line="beta4")
+    if mode in LATER_MODES:
+        return check_interm(lines, lines_v3, write=mode.startswith("--write-"), line=mode.split("-", 3)[-1])
     # Each node tree gets the spec of the line it is on (its rpc doc's rpcversion: >= 5 = the vault upgrade),
     # as its contract copies already do; docs/spec in this repo is always the harden line's.
     spec_h = spec_text(lines, lines_v3)
@@ -1468,7 +1630,7 @@ def main(argv):
         if os.path.relpath(path, ROOT).startswith("docs" + os.sep):
             return spec_h
         line = doc_line(os.path.join(tree, "doc", "yellowback-rpc.md"))
-        if line in ("quantum", "fees", "prefix", "beta3", "beta4"):
+        if line in QUANTUM_SPEC_LINES:
             return spec_text_quantum()
         if line == "interm":
             return spec_text_interm(read_plan(PLAN_UPGRADE), read_plan_interm())
@@ -1478,8 +1640,15 @@ def main(argv):
             spec_u = spec_text_upgrade(read_plan(PLAN_UPGRADE))
         return spec_u
 
-    outputs = [(p, spec_for(p)) for p in SPEC_OUT] + [(p, contract_text(lines, lines_v3)) for p in JSON_OUT]
-    outputs.append((JSON6_OUT, contract_text(lines, lines_v3, RPCDOC6, RPCDOC6_REL)))
+    contract_dd = tree_contract_text(lines, lines_v3, RPCDOC, RPCDOC_REL)
+    contract6 = tree_contract_text(lines, lines_v3, RPCDOC6, RPCDOC6_REL)
+    # From rpcversion 12 (the Yugen line and the PQREADY line, whose release train leaves ycash-dd out) YecWallet's
+    # copy is ycash6's contract, the node it bundles ("contract copy from ycash6", yecwallet-dd e255c13);
+    # lightwalletd's fixture stays ycash-dd's contract on every line.
+    wallet_follows6 = wallet_follows_node6()
+    outputs = ([(p, spec_for(p)) for p in SPEC_OUT]
+               + [(JSON_OUT[0], contract_dd), (JSON_OUT[1], contract6 if wallet_follows6 else contract_dd), (JSON_OUT[2], contract_dd)])
+    outputs.append((JSON6_OUT, contract6))
     workspace_only = mode == "--check-workspace"
     skipped_clients = []
     kogany_skipped = None
@@ -1498,9 +1667,9 @@ def main(argv):
         # new line yet: skipped, loudly (THE PREFIX LINE, client copies). Anything further behind, missing or
         # unreadable is checked and fails as before. The release train is the gate: it refuses a train whose client
         # copy states another rpcversion than the node (scripts/release-train.py).
-        node_ver = rpcdoc_version(RPCDOC)
         keep = []
         for p, t in outputs:
+            node_ver = client_reference_version(p == JSON_OUT[1], wallet_follows6)
             if p in JSON_OUT[1:] and client_copy_lags_by_one(copy_version(p), node_ver):
                 skipped_clients.append(os.path.relpath(p, ROOT))
                 print("spec-check: SKIPPED (client one version behind) %s: its contract copy is rpcversion %d, the node "

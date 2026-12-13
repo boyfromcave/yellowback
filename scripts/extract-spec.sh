@@ -37,6 +37,10 @@
 #                                                    states rpcversion 11 (tag v2, D-T9); EXTRACT_SPEC_*_DIR override
 #        scripts/extract-spec.sh --write-beta4       write them: the beta3 contract with the beta4 delta
 #                                                    (docs/plans/beta4/rpc-contract-delta.md section 4.14) (`make spec-beta4`)
+#        scripts/extract-spec.sh --check-<line>      <line> = yugen, freemove, pqready: the trees whose rpc doc states rpcversion
+#                                                    12, 13 or 14 (`make spec-check-<line>`); EXTRACT_SPEC_*_DIR override
+#        scripts/extract-spec.sh --write-<line>      write them: the line before's contract with that line's section of
+#                                                    docs/plans/pqready/rpc-contract-delta.md (4.15, 4.16, 4.17) (`make spec-<line>`)
 #
 # Python is always the workspace venv (.venv, created by `make bootstrap`); python3 is the
 # fallback only so a bare checkout can still run the check.

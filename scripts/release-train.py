@@ -68,9 +68,13 @@ TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
 # upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
 YUGEN_MINOR = 23
 YUGEN_DROPPED = ("ycash-dd",)
-YUGEN_RPC = (12, 13)     # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION), no extract_spec line yet
+YUGEN_RPC = (12, 13, 14) # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION); 14 is the PQREADY line's (6.25). extract_spec.py has lines for them (--check-yugen/-freemove/-pqready); the online check does not run them yet
 YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
 YUGEN_BRANCH = "upgrade/yugen"
+# The PQREADY line (6.25 and later; docs/plans/pqready/pqready-plan.md PQ-D16, PQ-D21): the Yugen line's train rules,
+# with its commits on upgrade/pqready in place of upgrade/yugen.
+PQREADY_MINOR = 25
+PQREADY_BRANCH = "upgrade/pqready"
 # Not in repos.yaml (a Yugen repository outside the workspace): where check --online finds it.
 YUGEN_URLS = {"yugen-bundler": "https://github.com/boyfromcave/yugen-bundler.git"}
 # The Yugen line's RPC version constants (all equal to release.rpcversion at the cut).
@@ -91,8 +95,8 @@ SECTIONS = {
 SPEC_MODE = {5: "--check-upgrade", 6: "--check-in-term", 7: "--check-quantum", 8: "--check-fees", 9: "--check-prefix", 10: "--check-beta3", 11: "--check-beta4"}
 # Where each spec repository keeps what extract_spec.py reads, and its override variable.
 SPEC_TREES = {
-    "ycash-dd": ("EXTRACT_SPEC_NODE_DIR", ["doc"]),
-    "ycash6": ("EXTRACT_SPEC_NODE6_DIR", ["doc"]),
+    "ycash-dd": ("EXTRACT_SPEC_NODE_DIR", ["doc", "src/rpc"]),   # src/rpc: YELLOWBACK_RPC_VERSION, the title bridge's evidence
+    "ycash6": ("EXTRACT_SPEC_NODE6_DIR", ["doc", "src/rpc"]),
     "yecwallet-dd": ("EXTRACT_SPEC_WALLET_DIR", ["docs"]),
     "lightwalletd-dd": ("EXTRACT_SPEC_LWD_DIR", ["testdata"]),
 }
@@ -122,6 +126,12 @@ def yugen_line(train):
     """True for a train of the Yugen line (release.version 6.23 or later)."""
     m = VERSION.match((train.get("release") or {}).get("version") or "")
     return bool(m) and int(m.group("minor")) >= YUGEN_MINOR
+
+
+def line_branch(train):
+    """The integration branch a Yugen-line train's commits are looked for on: upgrade/pqready from 6.25, else upgrade/yugen."""
+    m = VERSION.match((train.get("release") or {}).get("version") or "")
+    return PQREADY_BRANCH if m and int(m.group("minor")) >= PQREADY_MINOR else YUGEN_BRANCH
 
 
 def components(train):
@@ -354,23 +364,25 @@ def spec_check(workspace_dir, mode, trees):
 
 
 def check_online_yugen(train, scratch, log=print):
-    """The Yugen line: each commit on its repository's upgrade/yugen (where there is one) or repos.yaml's
+    """The Yugen line: each commit on its repository's upgrade/yugen (upgrade/pqready from 6.25, line_branch; where there is one) or repos.yaml's
     branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
-    ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit. There is no
-    extract_spec.py line for rpcversion 12/13 yet, so the contract and spec copies are not compared."""
+    ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit (on upgrade/vault, or from
+    6.25 on upgrade/pqready). extract_spec.py has lines for rpcversion 12..14 (--check-yugen, -freemove, -pqready),
+    but this online check does not run them yet, so the contract and spec copies are not compared here."""
     problems = []
     manifest = repos()
     rpc = int(train["release"]["rpcversion"])
     remotes = {}
+    lb = line_branch(train)
     for name in components(train):
         entry = manifest.get(name) or {}
         url = entry.get("url") or YUGEN_URLS.get(name)
-        branch = entry.get("branch") or YUGEN_BRANCH
+        branch = entry.get("branch") or lb
         if not url:
             problems.append("%s: no url in repos.yaml or YUGEN_URLS" % name)
             continue
         commit = train[name]["commit"]
-        remote = remotes[name] = Remote(name, url, branch, scratch, extra=(YUGEN_BRANCH,))
+        remote = remotes[name] = Remote(name, url, branch, scratch, extra=(lb,))
         if not remote.on_branch(commit):
             problems.append("%s: %s is not on %s or release/*" % (name, commit, " or ".join(remote.extra + [branch])))
             continue
@@ -403,11 +415,11 @@ def check_online_yugen(train, scratch, log=print):
         problems.append("hawkeye: %s pins wyec %s, the train says %s" % (HAWKEYE_WYEC_PIN, pinned, train["wyec"]["commit"]))
     if problems:
         return problems
-    ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch)
+    ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch, extra=(lb,) if lb == PQREADY_BRANCH else ())
     if not ws.on_branch(train["release"]["workspace"]):
-        return ["workspace: %s is not on upgrade/vault" % train["release"]["workspace"]]
+        return ["workspace: %s is not on %s" % (train["release"]["workspace"], " or ".join(ws.extra + ["upgrade/vault"]))]
     log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin; "
-        "no spec line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
+        "the online check does not run extract_spec.py's line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
     return problems
 
 
