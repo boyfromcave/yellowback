@@ -5,7 +5,7 @@ Yellowback lead architect on 2026-12-12; its details decided on 2026-12-13 (§1.
 developers and the reviewers of the consensus change. It records the decision, the options that were weighed,
 the evidence, what is given up, what is still open and what would reverse it. It is not the specification: the
 byte-level rule is the cross-line contract in ycash6's `doc/yugen-node.md` ("Sapling withdraw-only"), and the
-change passes the consensus review gate. Two independent reviews performed on the ycash6 change (#227), and a
+change passes the consensus review gate. Three independent reviews performed on the ycash6 change (#227), and a
 review of its fix commits.
 
 Sapling is safe today. Nothing in this record says otherwise. Withdraw-only is not a response to a known
@@ -178,4 +178,4 @@ refusal (no consensus change) does not do, because any other wallet or a raw tra
 - The [coinbase decision record](decision-coinbase-to-pq-2026-12-12.md): PQ-D5 as amended.
 - ycash6 `doc/yugen-node.md`, "Sapling withdraw-only", at #227's head: the cross-line contract.
 - ZIP 219 and upstream Zakura's `disabled_add_to_sapling_pool` (zakura-core commit `e9ef67982`).
-- Two independent reviews performed on ycash6 #227, and a review of its fix commits (internal reports).
+- Three independent reviews performed on the ycash6 change (#227), and a review of its fix commits (internal reports).
