@@ -68,7 +68,7 @@ TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
 # upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
 YUGEN_MINOR = 23
 YUGEN_DROPPED = ("ycash-dd",)
-YUGEN_RPC = (12, 13)     # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION), no extract_spec line yet
+YUGEN_RPC = (12, 13, 14) # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION); 14 is the PQREADY line's (6.25). extract_spec.py has lines for them (--check-yugen/-freemove/-pqready); the online check does not run them yet
 YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
 YUGEN_BRANCH = "upgrade/yugen"
 # Not in repos.yaml (a Yugen repository outside the workspace): where check --online finds it.
