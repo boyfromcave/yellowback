@@ -212,7 +212,7 @@ class Online(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(trees["EXTRACT_SPEC_WALLET_DIR"], "docs", "yellowback-rpc-contract.json")))
         self.assertTrue(os.path.isfile(os.path.join(ws, "scripts", "extract_spec.py")))
 
-    def yugen_fixture(self, rpc=13, fork_rev=None):
+    def yugen_fixture(self, rpc=13, fork_rev=None, version="6.24.0-beta6", branch="upgrade/yugen", ktag="v1.8.0-ycash.beta6", train_rpc=13):
         """The Yugen line's extra components: ycash6/kogany on upgrade/yugen, the bundler by YUGEN_URLS."""
         src = os.path.join(self.tmp, "src")
         commits = dict(self.commits)
@@ -221,7 +221,7 @@ class Online(unittest.TestCase):
                 commits[name] = make_repo(os.path.join(src, name), {"README": name + "\n"})
         cargo = lambda frag, rev: '[patch.crates-io]\nx = { git = "https://github.com/%s.git", rev = "%s" }\n' % (frag, rev)
         ycash6 = os.path.join(src, "ycash6")
-        git(ycash6, "checkout", "-q", "-b", "upgrade/yugen")
+        git(ycash6, "checkout", "-q", "-b", branch)
         for rel, text in {"src/rpc/yellowback.cpp": "static const int YELLOWBACK_RPC_VERSION = %d;\n" % rpc,
                           "src/rpc/yugen.cpp": "static const int YUGEN_RPC_VERSION = %d;\n" % rpc,
                           "doc/yellowback-rpc-contract.json": '{"rpcversion": %d}\n' % rpc,
@@ -233,22 +233,28 @@ class Online(unittest.TestCase):
         commits["ycash6"] = git(ycash6, "rev-parse", "HEAD")
         commits["kogany"] = make_repo(os.path.join(src, "kogany"), {
             "crates/kogany-rpc/src/yugen.rs": "pub const YUGEN_RPC_VERSION: i64 = %d;\n" % rpc,
-            "Cargo.toml": cargo("boyfromcave/zakura-common-ycash", commits["zakura-common-ycash"])}, branch="upgrade/yugen")
-        commits["yugen-bundler"] = make_repo(os.path.join(src, "yugen-bundler"), {"README": "b\n"}, branch="upgrade/yugen")
+            "Cargo.toml": cargo("boyfromcave/zakura-common-ycash", commits["zakura-common-ycash"])}, branch=branch)
+        commits["yugen-bundler"] = make_repo(os.path.join(src, "yugen-bundler"), {"README": "b\n"}, branch=branch)
         with open(rt.REPOS_FILE, "a", encoding="utf-8") as fh:
             for name in ("kogany", "zakura-common-ycash"):
                 fh.write("%s:\n  url: file://%s/%s\n  branch: upgrade/vault\n" % (name, src, name))
         saved = dict(rt.YUGEN_URLS)
         rt.YUGEN_URLS["yugen-bundler"] = "file://%s/yugen-bundler" % src
         self.addCleanup(lambda: (rt.YUGEN_URLS.clear(), rt.YUGEN_URLS.update(saved)))
-        text = train_text(version="6.24.0-beta6", commits=commits, rpcversion=13, fast_set_id="none")
-        text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v6.24.0-beta6\n" % commits["ycash-dd"], "")
-        return text + "kogany:\n  commit: %s\n  tag: v1.8.0-ycash.beta6\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
-            commits["kogany"], commits["zakura-common-ycash"], commits["yugen-bundler"])
+        text = train_text(version=version, commits=commits, rpcversion=train_rpc, fast_set_id="none")
+        text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % (commits["ycash-dd"], version), "")
+        return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
+            commits["kogany"], ktag, commits["zakura-common-ycash"], commits["yugen-bundler"])
 
     def test_the_yugen_line_online(self):
         self.assertEqual(self.run_check(self.yugen_fixture()), [])
         self.assertEqual(self.spec_calls, [])   # no spec line for rpcversion 13 yet
+
+    def test_the_pqready_line_online_reads_upgrade_pqready(self):
+        self.assertEqual(rt.line_branch({"release": {"version": "6.25.0-beta6"}}), "upgrade/pqready")
+        self.assertEqual(rt.line_branch({"release": {"version": "6.24.1-beta6"}}), "upgrade/yugen")
+        text = self.yugen_fixture(rpc=14, version="6.25.0-beta6", branch="upgrade/pqready", ktag="v1.9.0-ycash.beta6", train_rpc=14)
+        self.assertEqual(self.run_check(text), [])
 
     def test_the_yugen_line_online_refuses_a_wrong_rpcversion_and_fork_rev(self):
         problems = self.run_check(self.yugen_fixture(rpc=12, fork_rev="9" * 40))
