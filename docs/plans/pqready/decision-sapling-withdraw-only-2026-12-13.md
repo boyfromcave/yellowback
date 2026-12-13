@@ -142,7 +142,11 @@ same reject string and a mempool score of 10; it pins ycash6's shared test vecto
 - **Decided later on 2026-12-13 by the lead architect:**
   - the fast testnet's heights: step 1 525,856, step 2 533,920, W 535,072 (deployment target 2026-12-14
     16:00 UTC);
-  - the minimum peer protocol version is 270300 on the fast testnet only, from step 2; mainnet is unchanged;
+  - the minimum peer protocol version is 270300 on the fast testnet only, from step 1 (525,856), so that
+    nodes older than 6.25 drop off before they could split on spends of post-quantum coinbase freed from
+    shielding (first set from step 2, moved to step 1 the same day; ycash6 #230, ycash-dd #243, kogany #81);
+    mainnet is unchanged;
+  - ycash-dd carries the fast-testnet step heights too (#243) but no W, as it has no Yugen;
   - the release is held for W: 6.25.0-beta6 ships the step heights and W together;
   - the fast-testnet pool's post-quantum payout address is generated in the pool wallet during the
     deployment.
