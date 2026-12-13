@@ -1,9 +1,9 @@
 # PQREADY plan: three upgrades, PQREADY → VAULT → YUGEN
 
-**Revision 5 (2026-12-13). For the Yellowback lead architect, whose decisions of 2026-12-12 and 2026-12-13 it records
-(§2.1, §3). `upgrade/pqready` is pushed in the node repositories and the slot is merged on every node line and in both
-crate forks; the coinbase rule is merged on ycash-dd and ycash6 and in review on kogany (§2). The release is
-6.25.0-beta6; its checklist is §15.**
+**Revision 6 (2026-12-13). For the Yellowback lead architect, whose decisions of 2026-12-12 and 2026-12-13 it records
+(§2.1, §3). `upgrade/pqready` is pushed in the node repositories and the slot and the coinbase rule are merged on every
+node line and in both crate forks; Sapling withdraw-only is in review on ycash6 and in progress on kogany (§2). The
+release is 6.25.0-beta6; its checklist is §15.**
 Written for the Ycash developers and the reviewers of a consensus change. The plan splits what the
 `upgrade/vault` and `upgrade/yugen` lines carry today into three network upgrades that activate in
 order, and adds one new rule: mining rewards move to post-quantum transparent addresses in two
@@ -11,7 +11,14 @@ steps ([the decision record](decision-coinbase-to-pq-2026-12-12.md)). Its status
 the record once work starts. Items are numbered **PQ-D\*** (decisions, §3), **R-\*** (requirements,
 §6), **V-\*** (verification tasks, §8 V) and by chunk letter (work packages, §8).
 
-**What revision 5 changes.** It records the lead architect's decisions of 2026-12-13: PQ-D28 confirmed (the
+**What revision 6 changes.** It writes the M-4 map of Sapling withdraw-only (§8 M-4, after the code, as the
+lead architect agreed), the PQ-D13 decision record
+([decision-sapling-withdraw-only-2026-12-13.md](decision-sapling-withdraw-only-2026-12-13.md)) with the decisions of
+2026-12-13 (W at or above step 2 and at or above the Yugen height, both refused at start-up, W = Y and W = B allowed;
+keyed on W alone, no branch ID; the order waiver of N-6 before M-4), the merged pull requests in the status block, and
+six new release-checklist items (§15, RC-11..RC-16).
+
+**What revision 5 changed.** It records the lead architect's decisions of 2026-12-13: PQ-D28 confirmed (the
 wallet's mining key from step 2 only), PQ-D23..PQ-D25 decided, ycash-dd moves to `rpcversion` 14 (PQ-D16, in
 progress), koganyd's tag `v1.9.0-ycash.beta6`, Sapling withdraw-only stays in 6.25.0-beta6, the time-limited advisory
 ignores, and YecWallet's send from a post-quantum address on the Balances tab staying blocked, and the approval of the AGENTS.md
@@ -92,27 +99,27 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 | M-1 | ycash6 map and prototype | n/a | done (report) | n/a | n/a | — |
 | M-2 | kogany map | n/a | n/a | done (report) | n/a | — |
 | M-3 | Clients inventory | n/a | n/a | n/a | n/a | done (report) |
-| M-4 | Map of Sapling withdraw-only on ycash6 (Y6-T10 was not mapped) | n/a | [ ] | n/a | n/a | — |
-| D-0 | Decisions: PQ-D9, PQ-D11..PQ-D16, PQ-D18, PQ-D21..PQ-D26, PQ-D28, PQ-D29 taken 2026-12-12/13; open: PQ-D10, PQ-D17, PQ-D19, PQ-D20, PQ-D27 | — | — | — | — | [~] |
+| M-4 | Map of Sapling withdraw-only on ycash6 (Y6-T10 was not mapped) | n/a | [x] (§8 M-4, at #227's head) | checked against the branch in progress (§8 M-4) | n/a | — |
+| D-0 | Decisions: PQ-D9, PQ-D11..PQ-D16, PQ-D18, PQ-D21..PQ-D26, PQ-D28, PQ-D29 taken 2026-12-12/13 (PQ-D13's details 2026-12-13, with its record); open: PQ-D10, PQ-D17, PQ-D19, PQ-D20, PQ-D27 | — | — | — | — | [~] |
 | S-1 | PQREADY specification (rules, coinbase steps, registry predicate) | — | — | — | — | [ ] |
 | B-1 | Branch `upgrade/pqready` cut in each repository | [x] from `upgrade/vault` | [x] | [x] (both) | [x] | [~] workspace, yew, yolo, x402-ycash, chain-viz pushed; lightwalletd-dd, yecwallet-dd, hawkeye, ycash-infra, yb-calibration, wyec not yet |
 | N-0 | Shared constants record | — | — | — | — | [ ] |
 | N-1 | **Slot**: the upgrade, its branch ID, ordering, schedule rules, activation plumbing | [x] #237 | [x] #225 | [x] kogany #77, common fork #17 | [x] #30 | — |
 | N-2 | **Gating split**: script flag, signature schemes, addresses, policy, wallet and RPC gates on PQREADY | [x] #237 | [x] #225 | [x] kogany #77, common fork #17 | n/a | — |
-| N-3 | Coinbase step 1 (allow, exempt), own height | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [~] kogany #78 open | n/a | — |
-| N-4 | Coinbase step 2 (require), height unset on every public network | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [~] kogany #78 open | n/a | — |
+| N-3 | Coinbase step 1 (allow, exempt), own height | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [x] kogany #78 (`01e7eae94`) | n/a | — |
+| N-4 | Coinbase step 2 (require), height unset on every public network | [x] #238, #239 (`7f3dafdc9`) | [x] #226 | [x] kogany #78 (`01e7eae94`) | n/a | — |
 | N-5 | VAULT regated after PQREADY; activated, not armed | [ ] | [ ] | [ ] | [ ] | — |
-| N-6 | YUGEN regated after VAULT; Sapling withdraw-only at its own height, at or above step 2 | n/a (no Yugen on this line) | [ ] | [ ] | [ ] | — |
-| N-7 | Mining RPCs and wallet under the new coinbase rules | [x] #238; `rpcversion` 14 in #240 (open) | [x] #226 | [~] kogany #78 open | n/a | — |
+| N-6 | YUGEN regated after VAULT; Sapling withdraw-only at its own height, at or above step 2 and the Yugen height | n/a (no Yugen on this line) | [~] #227 open (withdraw-only; three reviews and a delta review performed) | [~] withdraw-only in progress (branch `pq/sapling-withdraw-only`, no pull request yet) | [x] #31 (`31e04e18b`, the fast testnet's Yugen activation height in `TEST_NETWORK`) | — |
+| N-7 | Mining RPCs and wallet under the new coinbase rules | [x] #238; `rpcversion` 14: #240 (`b3c027fb1`) | [x] #226 | [x] kogany #78 (`01e7eae94`) | n/a | — |
 | N-8 | Chain parameters and release tooling | [ ] | [ ] | [ ] | — | [ ] |
-| C-1 | Clients (per the inventory) | n/a | n/a | n/a | n/a | [~] merged: yecwallet-dd #29 (`baa459966`), lightwalletd #30 (`f7510796f`, carrying #29, closed as included), chain-viz #15 (`700951a6c`), #16, yolo #28; open: yolo #27, ycash-infra #96, #97, yew #78, x402-ycash #33 |
+| C-1 | Clients (per the inventory) | n/a | n/a | n/a | n/a | [~] merged: yecwallet-dd #29 (`baa459966`), lightwalletd #30 (`f7510796f`, carrying #29, closed as included), chain-viz #15 (`700951a6c`), #16 (`1310519dd`), yolo #27 (`b99dd6707`), #28 (`7f6e02228`), ycash-infra #96 (`18299e846`), #97 (`709ea3010`), x402-ycash #33 (`68b111e1f`), #34 (`9142aba1c`), yew #78 (`ec9569438`), #79 (`00d5aeeed`); owed: hiding shielding into Sapling from W in YecWallet and YEW (§15 RC-16) and the items moved to beta7 |
 | T-1 | Tests: unit, functional, cross-line parity | [ ] | [ ] | [ ] | [ ] | [ ] |
 | T-2 | Devnet and qualification harness | — | — | — | — | [ ] |
 | T-3 | Cost of post-quantum coinbase spends, measured | — | [ ] | — | — | [ ] |
 | T-4 | CI | [ ] | [ ] | [ ] | [ ] | [ ] |
 | T-5 | Full reindex of the fast-testnet chain | [ ] | [ ] | [ ] | — | — |
 | V | Verification tasks V-1..V-16 (§8 V) | [ ] | [ ] | [ ] | [ ] | [ ] |
-| W-1 | Docs, `docs/mapping.md`, AGENTS.md amendments, `repos.yaml` | — | — | — | — | [x] mapping rows and the AGENTS.md amendment (approved 2026-12-13) in workspace #91; `repos.yaml` and the GitHub default branch wait for the release (PQ-D21) |
+| W-1 | Docs, `docs/mapping.md`, AGENTS.md amendments, `repos.yaml` | — | — | — | — | [x] mapping rows and the AGENTS.md amendment (approved 2026-12-13) in workspace #91 (`e5a9febfb`); the PQ-D13 decision record with this revision; `repos.yaml` and the GitHub default branch wait for the release (PQ-D21) |
 | W-2 | Amend the documents that state D-Q-10 and the one-upgrade order (list in §8 W-2) | — | — | — | — | [ ] |
 | X-1 | Testnet migration | — | — | — | — | [ ] |
 | P-1 | Pool outreach | — | — | — | — | [ ] |
@@ -122,12 +129,13 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` merged, `[-]` dropped by the
 forks and the workspace (B-1). The **slot and gating split** (N-1, N-2) is merged on all three node
 lines and in both crate forks: librustzcash6 #30, zakura-common-ycash #17, kogany #77, ycash-dd #237,
 ycash6 #225, each after two independent reviews and green CI. The **coinbase rule** (N-3, N-4, with
-the miner and wallet part of N-7) is merged on ycash-dd (#238) and ycash6 (#226, `6767548ec`) and open
-on kogany (#78), each with two independent reviews and a review of the fix commits; ycash-dd #239 (the
-consensus DoS level of the three refusals, matching ycash6) is merged, and ycash-dd's step to `rpcversion`
-14 is open (#240). Sapling withdraw-only on ycash6 is in progress (pull request not opened yet). The
-rule's heights are unset on every public network. The client updates are partly merged (C-1). N-5, N-6 (with M-4), N-8's fast-testnet heights and the testnet migration
-(X-1) are not started.
+the miner and wallet part of N-7) is merged on all three node lines: ycash-dd (#238, #239), ycash6 (#226,
+`6767548ec`) and kogany (#78, `01e7eae94`), each with two independent reviews and a review of the fix
+commits; ycash-dd reports `rpcversion` 14 (#240). **Sapling withdraw-only** (N-6) is open on ycash6
+(#227, head `5734790ee`) and in progress on kogany (no pull request yet); its map (M-4) and decision
+record are written. The rule's heights are unset on every public network. The client updates listed in
+C-1 are merged; the follow-ups are in §15 and the beta7 list. N-5, the rest of N-6, N-8's fast-testnet
+heights and the testnet migration (X-1) are not started.
 
 ### 2.1 Run log
 
@@ -216,6 +224,19 @@ changes.
   (`rpcversion` 14) opened. Client pull requests merged: yecwallet-dd #29 (`baa459966`), lightwalletd
   #30 (`f7510796f`, carrying #29, which was closed as included), chain-viz #15 (`700951a6c`) and #16,
   yolo #28; open: yolo #27, ycash-infra #96, #97, yew #78, x402-ycash #33.
+- 2026-12-13: **merged later the same day**: kogany #78 (`01e7eae94`), the coinbase rule on the third line;
+  ycash-dd #240 (`b3c027fb1`, `rpcversion` 14); librustzcash6 #31 (`31e04e18b`); yolo #27, ycash-infra #96,
+  #97, x402-ycash #33, #34, yew #78, #79. Workspace #91 (`e5a9febfb`, revision 5) merged.
+- 2026-12-13: **Sapling withdraw-only**: ycash6 #227 opened; three independent reviews and a review of the fix
+  commits performed, no consensus defect found. kogany's change in progress.
+- 2026-12-13: **lead architect decisions on Sapling withdraw-only** (PQ-D13's details, recorded in
+  [the decision record](decision-sapling-withdraw-only-2026-12-13.md)):
+  - **W at or above step 2** confirmed as built, refused at start-up otherwise.
+  - **W at or above the Yugen height**, refused at start-up otherwise (W set with Yugen unset, or below it);
+    W = Y and W = B allowed. This settles §4.3's item (a), which had been left to S-1.
+  - **Keyed on W only**: no branch ID, no network upgrade, never upstream's NU8.
+  - **Order waiver**: N-6 opened before M-4 and the decision record; both are written after the code
+    (revision 6). The waiver covers that order only.
 
 ## 3. Decisions
 
@@ -236,7 +257,7 @@ considered, trade-offs, reasons, what would reverse it) in this directory before
 | PQ-D10 | How and when the step 2 height is set. PQ-D13 now bounds it from one side: the Sapling-withdraw-only height is never below it | **open** (the gates and the number); its order against withdraw-only is decided | §4.3, §10 |
 | PQ-D11 | Yugen prover fee payouts fall under step 2: any prover payout that is a coinbase output must be post-quantum. No exception. V-4 stays, to size the work, not to decide scope | **decided** 2026-12-12 | coinbase record §1, §8 q.1; §4.4 |
 | PQ-D12 | Voluntary development-fund payments fall under step 2: a fund output in a coinbase must be post-quantum. No exception | **decided** 2026-12-12 | coinbase record §1, §8 q.2; §4.4 |
-| PQ-D13 | The conflict between Sapling withdraw-only and coinbase is resolved through step 2 of the mining rule (option A of §4.3), stated as an ordering constraint: on every network the Sapling-withdraw-only height is at or above the step 2 height; from step 2, coinbase created earlier that is still unspent is released from forced shielding. Sapling withdraw-only has its own height parameter per network | **decided in direction** 2026-12-12; the byte-level rule is S-1's; a decision record is owed (W-1) | §4.3 |
+| PQ-D13 | The conflict between Sapling withdraw-only and coinbase is resolved through step 2 of the mining rule (option A of §4.3), stated as an ordering constraint: on every network the Sapling-withdraw-only height is at or above the step 2 height; from step 2, coinbase created earlier that is still unspent is released from forced shielding. Sapling withdraw-only has its own height parameter per network | **decided in direction** 2026-12-12; details **decided** 2026-12-13: W ≥ step 2 and W ≥ the Yugen height, each refused at start-up (W = Y and W = B allowed); keyed on W alone, no branch ID; N-6 allowed to open before M-4. [Decision record](decision-sapling-withdraw-only-2026-12-13.md) | §4.3 |
 | PQ-D14 | Upgrade identity: branch ID `0x50515231` for PQREADY; a separate ID for the slow testnet profile; PQREADY sits directly before Vault in every line's upgrade list; `pqFalconHeight` stays a separate parameter, read relative to PQREADY. F1 is an ordering constraint: `librustzcash6` and the common fork know the ID before any block is built in a PQREADY-only epoch (met: librustzcash6 #30, zakura-common-ycash #17) | **decided** 2026-12-12 (the lead architect confirmed the ID and the slot before Vault). The collision check against other Zcash-family chains is still owed (§15) | §5 |
 | PQ-D15 | The base branch where a repository has no `upgrade/yugen`. ycash-dd: `upgrade/pqready` cut from `upgrade/vault`, carrying the slot and the mining rule only (no Yugen, no Sapling withdraw-only; N-6 does not apply). ycash-dd is brought to par as far as it goes; ycash6 and kogany are the live nodes. The other repositories without `upgrade/yugen` (hawkeye, ycash-infra, yb-calibration, the two sites) stay open: the inventory finds most of them need no code change | ycash-dd: **decided** 2026-12-12; the rest **open** | §8 B-1; inventory §4, §12 |
 | PQ-D16 | Release version and `rpcversion`. The release is **6.25.0-beta6** (koganyd matching), carrying the slot, both mining steps, Sapling withdraw-only and the client updates, with VAULT and YUGEN included. `rpcversion` steps from 13 to **14** on all three node lines (the `pqcoinbase` object in `getblocktemplate` and `getcoinbasetemplatefor`, the `PQReady` upgrades entry, the changed messages; no `yed_*`, `vault_*`, `set_*` or `yugen_*` shape change); every client accepts 14. ycash-dd moves to 14 too (decided 2026-12-13; ycash-dd #240, open; it still reports 11). Sapling withdraw-only stays in this release; koganyd's tag is `v1.9.0-ycash.beta6` | **decided** 2026-12-12, extended 2026-12-13 | §8 N-7; §13 item 7; `rpc-contract-delta.md` §4.17 |
@@ -438,10 +459,13 @@ the pool gates (G-9).
 coinbase at step 2 breaks a rule another component relies on (N-7 reads the wallet and vault
 RPC sites that assume the shielding rule).
 
-**Left to the specification (S-1), flagged, not decided here.** (a) Whether the withdraw-only
-height may be below the Yugen activation height: the decision says it "may equal" it on a new
-network; this plan reads that as "not below", since below it there is no other shielded
-destination, and S-1 confirms. (b) The exact form of the release on the spend side: one height
+**Decided 2026-12-13** ([decision record](decision-sapling-withdraw-only-2026-12-13.md)). (a) The
+withdraw-only height is never below the Yugen activation height: a schedule with W set and Yugen
+unset, or W below it, is refused at start-up; W equal to the Yugen height, and W equal to step 2,
+are allowed. Below the Yugen height there is no other shielded destination. W is keyed on its own
+height alone, with no branch ID.
+
+**Left to the specification (S-1), flagged, not decided here.** (b) The exact form of the release on the spend side: one height
 test in the coinbase branch of the input check.
 
 The options as they were recorded before the decision (the decided rule takes option A's
@@ -741,6 +765,38 @@ inventory §4; no chunk is done until all three lines carry it (§9).
   and the tests it touches, each with `file:line`; the same statement checked against kogany's
   placement; feeds N-6.
 
+  **Done 2026-12-13.** Written after the code, as the lead architect agreed (the order waiver in
+  [the decision record](decision-sapling-withdraw-only-2026-12-13.md)). ycash6 citations are at #227's head
+  `5734790ee` (branch `pq/sapling-withdraw-only`, base `upgrade/pqready` `6767548ec`). kogany citations are
+  at `900a811c2` on its local branch `pq/sapling-withdraw-only`, work in progress with no pull request
+  yet, so its line numbers may still move; what it does not have yet is marked **owed**.
+
+  | Site | ycash6 (#227, `5734790ee`) | kogany (`900a811c2`, in progress) |
+  |---|---|---|
+  | Parameter W | `src/consensus/params.h:274-284` (`nSaplingWithdrawOnlyHeight`, unset on every network until a release sets it); regtest setter `src/chainparams.cpp:1091-1092`, `:1313-1315`, `src/chainparams.h:263-267` | `crates/zakura-chain/src/parameters/ycash.rs:62-65` (`SAPLING_WITHDRAW_ONLY: None` on mainnet); `parameters/network/testnet.rs:878`, `:2481`; `parameters/network_upgrade.rs:673` |
+  | Predicate | `src/main.cpp:893-897` `IsSaplingWithdrawOnlyActive`, declared `src/main.h:572-577` | `parameters/network_upgrade.rs:687` `is_sapling_withdraw_only_active` |
+  | The rule | `src/main.cpp:1309-1319`, top level of `ContextualCheckTransaction`: `GetValueBalanceSapling() < 0` at h ≥ W is invalid | `crates/zakura-consensus/src/transaction/check.rs:367-410` (`sapling_withdraw_only`, `sapling_withdraw_only_at`, the test at `:404`), called at `transaction.rs:584-588` beside the Sprout and Orchard pool checks, where the kogany map placed it (§3d); keyed on W, not on "Yugen is active" |
+  | Reject reason, DoS | `bad-txns-sapling-withdraw-only`, `REJECT_INVALID`, `dosLevelConstricting` (100 in a block, 10 in the mempool), `src/main.cpp:1315-1318` | `crates/zakura-consensus/src/error.rs:199-205` (`SaplingWithdrawOnly`), metric `:618`, score 10 `:777-779`; ycashd string in `crates/zakura-rpc/src/methods/types/ycash_reject.rs:282-283` |
+  | Block path | `ContextualCheckBlock` checks every transaction, coinbase included, at the block's height, `src/main.cpp:6576` | the same verifier with `req.height()` = the block's height |
+  | Mempool admission | `AcceptToMemoryPool` at the next height, `src/main.cpp:2114`; the Yugen bundler pre-check, `src/rpc/yugen.cpp:560` | the same verifier with `req.height()` = the next block's height; peer cooldown `crates/zakurad/src/components/mempool.rs:403-406` |
+  | Mempool at W | `ConnectTip` drops deposits when the block before W connects, `src/main.cpp:5220-5224`; `CTxMemPool::removeSaplingDeposits` (with descendants, a log line that is always on), `src/txmempool.cpp:979-1004`, `txmempool.h:514`; reorg forward across W, `removeForReorg`, `txmempool.cpp:710-714` | `crates/zakurad/src/components/mempool/storage.rs:1380-1431` `remove_sapling_deposits` (with descendants), called at block commit, `mempool.rs:1440-1446`; a reorg re-verifies every transaction at the new tip |
+  | Miner | no check of its own: the template is built from the mempool, which the boundary removal cleans (the comment at `src/main.cpp:5220-5221` says the template is not re-checked per transaction) | the same: the template draws from the cleaned mempool |
+  | Start-up order | `src/init.cpp:1743-1779`: `-saplingwithdrawonlyheight` regtest-only; W without step 2, W below step 2, W without Yugen, W below Yugen refused; W = step 2 and W = Yugen allowed; help `:585` | `parameters/network/testnet.rs:730-742` `check_sapling_withdraw_only_schedule_of`; compiled heights checked at build time, `ycash.rs:262-269`; regtest-only setting, `crates/zakura-network/src/config.rs:1636-1642`, carried into the regtest heights `:1241-1242` |
+  | Changed-height guard | `src/init.cpp:2622-2657` with `src/txdb.cpp:814-819`, `txdb.h:146-149`: a changed or unrecorded W with the chain at or above it refuses and names `-reindex` | `crates/zakura-state/src/service/pq_coinbase_guard.rs:36-68` (the heights record gains W); errors `crates/zakura-state/src/error.rs:350-388` (delete the state cache and sync again) |
+  | RPC | `getblockchaininfo.saplingWithdrawOnly {height, nextblock}`, only where W is set, `src/rpc/blockchain.cpp:1707`, `:1773-1779`; `rpcversion` stays 14 | `crates/zakura-rpc/src/methods.rs:2735`, `:6218-6245` |
+  | Wallet refusals, before any proof | `SaplingWithdrawOnlyRefusal` and its message, `src/wallet/wallet_tx_builder.cpp:1347-1361`, applied in `ApproveAndBuild` `:1383-1384`; change steered out of Sapling where the Sapling notes spent do not cover it, `:354-399`, `:459-464`; `z_sendmany` at the call, `src/wallet/rpcwallet.cpp:7766-7781`; Yugen to Sapling at the call `:7547-7549`, and the rethrow naming the hop address `:7450-7462`; post-quantum coinbase shielded into Sapling `:8135-8136`; `z_shieldcoinbase` `:8289-8297`; `z_mergetoaddress` `:8933-8934`; `yed_redeem`, `yed_claim` (also when its pending claim completes) and `yed_withdrawbond`, `src/rpc/yellowbackwallet.cpp:663-697`, `:1097`, `:1199`, `:1446`; the Sprout-to-Sapling migration stops, `src/wallet/wallet.cpp:2377-2393` | kogany has no node wallet; the wallet side is yewd's (`yew/yewd`), **owed** with the client follow-up (§15 RC-16) |
+  | Shared vectors | `src/test/data/sapling_withdraw_only_vectors.json` (seven cases, verdicts at heights 19, 20, 21 with W = 20), checked by the gtest `SharedVectors` | pinned byte for byte at `testdata/yellowback/sapling_withdraw_only_vectors.json` (`testdata/yellowback/PIN`), replayed by `check/sapling_withdraw_only_tests.rs:59` |
+  | Unit tests | `src/gtest/test_sapling_withdraw_only.cpp:127-329` (DoS 100 and 10, below W and with no W, withdrawals and transfers, the predicate, mempool removal with a child, the sign boundary, the shared vectors); `src/Makefile.gtest.include:47`, `:119-120` | `check/sapling_withdraw_only_tests.rs` (the sign boundary `:157`, the mempool score `:202`, no height on the built-in networks `:212`, keyed on the height alone `:239`); `parameters/sapling_withdraw_only_tests.rs`; `crates/zakura-network/src/config/tests/vectors.rs`; `mempool/storage/tests/vectors.rs`; `crates/zakura-rpc/src/methods/tests/vectors.rs` |
+  | Functional tests | `qa/rpc-tests/sapling_withdraw_only.py` (the boundary in both mempools, mempool and block refusal, the wallet refusals, Sapling to Sapling, to transparent with a Sapling change note and to post-quantum, the stranding test: a legacy coinbase coin from before step 2 spent to transparent after W, bundled deposits into Yugen after W, a reorg across W); `qa/rpc-tests/sapling_withdraw_only_heights.py` (the start-up refusals and the guard); registered `qa/pull-tester/rpc-tests.py:356-357`, nightly tier `.github/workflows/yellowback-tests.yml:208`, `:2116` | `crates/kogany-rpc/qa/sapling_withdraw_only_mixed.py` (a mixed ycashd and koganyd run), in progress; the stranding test on kogany is **owed** |
+  | Contract | `doc/yugen-node.md:1246-1415` "Sapling withdraw-only": the cross-line contract `:1264`, operators and releases `:1389` | `docs/kogany.md` and `testdata/yellowback/CHECKLIST.md` in the branch |
+
+  **Checked against kogany's placement.** The kogany map placed one check beside the Sprout one,
+  keyed on "Yugen is active" (§3d). The branch places it there, keyed on W alone as PQ-D13
+  requires, with the same reject string, the same mempool score and the same start-up refusals,
+  and it replays ycash6's vectors. **Owed on kogany** before N-6 is ticked there: the pull
+  request and its reviews, the stranding test, the mixed run, and yewd's wallet refusals (a
+  client item).
+
 ### S. Specification
 
 - **S-1 PQREADY specification**. The rules that move, the two coinbase steps at byte
@@ -885,7 +941,8 @@ prototyped line; ycash-dd follows it through `docs/mapping.md` §19 and kogany t
   new error, its ycashd reject string and a peer-penalty class (kogany map §3d); upstream's form
   is the reference (a non-negative Sapling balance, and no Sapling outputs in a coinbase).
   *Acceptance:* does not open before PQ-D13's decision record is written and M-4 and V-4 are
-  done; the Yugen suites pass with all three active; the withdraw-only height is a consensus
+  done (**waived by the lead architect 2026-12-13 for M-4 and the record**: the ycash6 change was built
+  first and both are written after it; V-4 is not covered by the waiver); the Yugen suites pass with all three active; the withdraw-only height is a consensus
   parameter of its own on each network; a schedule with it below the step 2 height, or with it
   set and step 2 unset, is refused at start-up (and below the Yugen height, if S-1 confirms
   that reading); between the Yugen height and the withdraw-only height a Sapling deposit is
@@ -1250,3 +1307,9 @@ in §2 before the tag; none of them sets a mainnet height.
 | RC-8 | **The release train** | `releases/v6.25.0-beta6.yaml` has every placeholder filled with a merged commit on `upgrade/pqready` and `scripts/release-train.py check --online` passes (from 6.25 it looks for the commits on `upgrade/pqready`) |
 | RC-9 | **Public texts** | Release notes and the two miner guides say: no PQREADY height on mainnet; no step 1 or step 2 height on any public network before this release; the fast testnet's staged heights as compiled; Sapling is safe today; nothing implies otherwise (G-11) |
 | RC-10 | **After the release** | `upgrade/pqready` becomes the GitHub default branch in every repository and the branch `repos.yaml` records (PQ-D21; AGENTS.md already names it, 2026-12-13); `upgrade/yugen` and `upgrade/vault` are kept as records |
+| RC-11 | **The withdraw-only height ships in a mandatory release well before W** | W has no branch ID (PQ-D13 record): a node without it accepts a block at or above W that holds a Sapling deposit and keeps relaying deposits. W is compiled into a release that every node and miner on the network is told to run, well before the chain reaches W, together with step 2 as planned; the release notes say it is mandatory |
+| RC-12 | **Nodes upgraded after W rebuild their chain state** | The release notes say that a node first started on a release with W after its chain has passed W refuses to start until it rebuilds: ycashd `-reindex` (`-reindex-chainstate` is not enough, it does not run the contextual checks again); kogany: delete the state cache and sync again |
+| RC-13 | **YEW and lightwalletd images go out before or with the 6.25 nodes** | The YEW (yewd and web) and lightwalletd images that accept `rpcversion` 14 are deployed before or together with the 6.25 nodes on every network that runs them; older images refuse a node that reports 14 (RC-7a covers lightwalletd's image; this item adds YEW) |
+| RC-14 | **koganyd for the fast testnet is built with the `yugen` feature** | The koganyd release binary and image for the fast testnet are built with the `yugen` cargo feature, since YUGEN is active there; the build log or the binary's version output shows it |
+| RC-15 | **The yew hosted devnet job has a fresh ycash-dd artefact** | Before yew's hosted devnet job is relied on for the release, a push run of ycash-dd's `upgrade/pqready` CI less than three days old exists, so the job finds the artefact it downloads |
+| RC-16 | **YecWallet and YEW hide shielding into Sapling from W** (client follow-up) | From the withdraw-only height (`getblockchaininfo.saplingWithdrawOnly.nextblock` on the node; YEW from its configuration or a new field) the wallets no longer offer shielding into Sapling, a transparent send to a Sapling address or YecWallet's Auto-shield, and show a notice before W. Until they do, the node refuses such sends by name and the release notes say so. Not a blocker for 6.25.0-beta6, where W is staged after step 2 |
