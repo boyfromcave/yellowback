@@ -95,8 +95,8 @@ SECTIONS = {
 SPEC_MODE = {5: "--check-upgrade", 6: "--check-in-term", 7: "--check-quantum", 8: "--check-fees", 9: "--check-prefix", 10: "--check-beta3", 11: "--check-beta4"}
 # Where each spec repository keeps what extract_spec.py reads, and its override variable.
 SPEC_TREES = {
-    "ycash-dd": ("EXTRACT_SPEC_NODE_DIR", ["doc"]),
-    "ycash6": ("EXTRACT_SPEC_NODE6_DIR", ["doc"]),
+    "ycash-dd": ("EXTRACT_SPEC_NODE_DIR", ["doc", "src/rpc"]),   # src/rpc: YELLOWBACK_RPC_VERSION, the title bridge's evidence
+    "ycash6": ("EXTRACT_SPEC_NODE6_DIR", ["doc", "src/rpc"]),
     "yecwallet-dd": ("EXTRACT_SPEC_WALLET_DIR", ["docs"]),
     "lightwalletd-dd": ("EXTRACT_SPEC_LWD_DIR", ["testdata"]),
 }
@@ -366,8 +366,9 @@ def spec_check(workspace_dir, mode, trees):
 def check_online_yugen(train, scratch, log=print):
     """The Yugen line: each commit on its repository's upgrade/yugen (upgrade/pqready from 6.25, line_branch; where there is one) or repos.yaml's
     branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
-    ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit. There is no
-    extract_spec.py line for rpcversion 12/13 yet, so the contract and spec copies are not compared."""
+    ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit (on upgrade/vault, or from
+    6.25 on upgrade/pqready). extract_spec.py has lines for rpcversion 12..14 (--check-yugen, -freemove, -pqready),
+    but this online check does not run them yet, so the contract and spec copies are not compared here."""
     problems = []
     manifest = repos()
     rpc = int(train["release"]["rpcversion"])
@@ -414,11 +415,11 @@ def check_online_yugen(train, scratch, log=print):
         problems.append("hawkeye: %s pins wyec %s, the train says %s" % (HAWKEYE_WYEC_PIN, pinned, train["wyec"]["commit"]))
     if problems:
         return problems
-    ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch, extra=(lb,))
+    ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch, extra=(lb,) if lb == PQREADY_BRANCH else ())
     if not ws.on_branch(train["release"]["workspace"]):
         return ["workspace: %s is not on %s" % (train["release"]["workspace"], " or ".join(ws.extra + ["upgrade/vault"]))]
     log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin; "
-        "no spec line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
+        "the online check does not run extract_spec.py's line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
     return problems
 
 
