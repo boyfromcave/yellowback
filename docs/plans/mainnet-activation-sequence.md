@@ -89,6 +89,13 @@ deadline that cannot absorb three rollouts; either moves to option B.
      or soon after release 1, since they only need PQREADY's signatures.
    - Sapling withdraw-only (W): proposed with release 3, because it moves funds out of Sapling and
      Yugen is where they go.
+   - **W is optional, and "not yet" means unset, never a placeholder height.** Yugen does not
+     depend on W; the dependency runs one way only (`src/init.cpp:1768-1775`: W requires step 2 and
+     Yugen active at or below it). If Yugen activates without withdraw-only, W stays
+     `NO_ACTIVATION_HEIGHT` and Sapling works as today. A "very high" placeholder is rejected: it
+     is a real rule every node of that release would enforce at that height, so cancelling it would
+     need every node upgraded before then, or the chain splits there. When W is wanted, a later
+     release sets a real height at or above Yugen's and step 2's.
 3. **Activation spacing.** The gap between release and height, and between upgrades, is a lead
    architect decision per release.
 
