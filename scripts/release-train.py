@@ -21,7 +21,9 @@ Testnet plan §5.4. One file per release, releases/v<version>.yaml, in the flat 
                   YELLOWBACK_RPC_VERSION), workspace (the workspace commit whose generated spec and
                   contract copies the clients carry)
   testnet:        fast-vault-height, fast-set-id, slow-vault-height, slow-set-id, bundle-height
-                  (H_B of the state bundle the release pins); `none` when not set
+                  (H_B of the state bundle the release pins); `none` when not set. From 6.25 also
+                  fast-pq-step1-height, fast-pq-step2-height, fast-sapling-wo-height (PQ-D29;
+                  step 1 < step 2 <= W, a height or `none`)
   <component>:    commit (40 hex), and for ycash6 / ycash-dd also tag (v<version> /
                   vault-params/v<version>). Components: every repository of repos.yaml that a release
                   is qualified with (COMPONENTS below); each must be present.
@@ -91,6 +93,11 @@ SECTIONS = {
     "release": ("version", "rpcversion", "workspace"),
     "testnet": ("fast-vault-height", "fast-set-id", "slow-vault-height", "slow-set-id", "bundle-height"),
 }
+# The PQREADY line's fast-testnet heights (6.25 and later; pqready plan PQ-D29, release checklist RC-2): the
+# coinbase rule's step 1 and step 2 and Sapling withdraw-only (W), compiled into both live nodes. Required in
+# the testnet section of a 6.25-or-later train, unknown before it; each a height or `none`, and in order
+# step 1 < step 2 <= W, a later one only with the earlier ones.
+PQREADY_TESTNET = ("fast-pq-step1-height", "fast-pq-step2-height", "fast-sapling-wo-height")
 # rpcversion -> the extract_spec.py check of that line (scripts/extract_spec.py THE ... LINE).
 SPEC_MODE = {5: "--check-upgrade", 6: "--check-in-term", 7: "--check-quantum", 8: "--check-fees", 9: "--check-prefix", 10: "--check-beta3", 11: "--check-beta4"}
 # Where each spec repository keeps what extract_spec.py reads, and its override variable.
@@ -132,6 +139,19 @@ def line_branch(train):
     """The integration branch a Yugen-line train's commits are looked for on: upgrade/pqready from 6.25, else upgrade/yugen."""
     m = VERSION.match((train.get("release") or {}).get("version") or "")
     return PQREADY_BRANCH if m and int(m.group("minor")) >= PQREADY_MINOR else YUGEN_BRANCH
+
+
+def pqready_line(train):
+    """True for a train of the PQREADY line (release.version 6.25 or later)."""
+    m = VERSION.match((train.get("release") or {}).get("version") or "")
+    return bool(m) and int(m.group("minor")) >= PQREADY_MINOR
+
+
+def sections(train):
+    """The fixed sections and their keys for this train: the testnet section gains PQREADY_TESTNET from 6.25."""
+    if not pqready_line(train):
+        return SECTIONS
+    return dict(SECTIONS, testnet=SECTIONS["testnet"] + PQREADY_TESTNET)
 
 
 def components(train):
@@ -191,7 +211,7 @@ def validate(train, filename=None):
     # Checked as if filled in: a placeholder stands for a well-formed value.
     train = {section: {key: (None if value == PLACEHOLDER else value) for key, value in fields.items()}
              for section, fields in train.items()}
-    for section, keys in SECTIONS.items():
+    for section, keys in sections(train).items():
         got = train.get(section)
         if got is None:
             problems.append("missing section %s" % section)
@@ -233,6 +253,22 @@ def validate(train, filename=None):
     for key in ("fast-vault-height", "slow-vault-height", "bundle-height"):
         if net[key] not in ("none", None) and not HEIGHT.match(net[key]):
             problems.append("testnet.%s is not a height or none: %r" % (key, net[key]))
+    if pqready_line(train):
+        bad = False
+        for key in PQREADY_TESTNET:
+            if net[key] not in ("none", None) and not HEIGHT.match(net[key]):
+                problems.append("testnet.%s is not a height or none: %r" % (key, net[key]))
+                bad = True
+        # step 1 < step 2 <= W; a later height only with the earlier ones (a placeholder stands for a height).
+        if not bad:
+            for earlier, later in zip(PQREADY_TESTNET, PQREADY_TESTNET[1:]):
+                if net[later] != "none" and net[earlier] == "none":
+                    problems.append("testnet.%s without testnet.%s" % (later, earlier))
+            s1, s2, w = (net[k] for k in PQREADY_TESTNET)
+            if s1 not in ("none", None) and s2 not in ("none", None) and not int(s1) < int(s2):
+                problems.append("testnet.fast-pq-step1-height %s is not below testnet.fast-pq-step2-height %s" % (s1, s2))
+            if s2 not in ("none", None) and w not in ("none", None) and not int(s2) <= int(w):
+                problems.append("testnet.fast-pq-step2-height %s is above testnet.fast-sapling-wo-height %s" % (s2, w))
     for key in ("fast-set-id", "slow-set-id"):
         if net[key] not in ("none", None) and not (HEX64.match(net[key]) and set(net[key]) != {"0"}):
             problems.append("testnet.%s is not a 64-hex set id or none: %r" % (key, net[key]))
