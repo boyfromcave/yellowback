@@ -27,7 +27,7 @@ librustzcash6:
 lightwalletd-dd:
   commit: 562c5bfc850ae89cdad3a55feacf529e887858b4      # upgrade/pqready (#31): accepts rpcversion 14
 yecwallet-dd:
-  commit: 0c866b982d0d9f3941de702c145ca50f78078f75      # upgrade/pqready (#30 release prep, on #29 rpcversion 14 and #31 PQ sender fee): bundles the ycashd of ycash6.commit; tag v6.25.0-beta6 waits for the ycash6 publication
+  commit: 0c866b982d0d9f3941de702c145ca50f78078f75      # upgrade/pqready (#30 release prep, on #29 rpcversion 14 and #31 PQ sender fee): bundles the ycashd of ycash6.commit; tag v6.25.0-beta6 (published)
 yew:
   commit: 82d84bd114457ec0bc06f2cc6e97deea0b9f3754      # upgrade/pqready 82d84bd (2d2813217 + #82, a gitleaks allowlist only)
 yolo:
@@ -41,7 +41,7 @@ hawkeye:
 wyec:
   commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5  # hawkeye's pin at hawkeye.commit
 kogany:
-  commit: ff4bff8bcc71fea795bc45f87e06904cf0a99fce      # upgrade/pqready ff4bff8bc (#80 release prep: notes, YCASH6_REV/PIN at ycash6.commit); tag waits for the lead architect's GO
+  commit: ff4bff8bcc71fea795bc45f87e06904cf0a99fce      # upgrade/pqready ff4bff8bc (#80 release prep: notes, YCASH6_REV/PIN at ycash6.commit); tag published
   tag: v1.9.0-ycash.beta6   # the lead architect, 2026-12-13
 zakura-common-ycash:
   commit: b4ab34e0d23b53bd7f695081c66e5883bf8cf92d  # kogany's [patch.crates-io] rev at kogany.commit (confirmed)
