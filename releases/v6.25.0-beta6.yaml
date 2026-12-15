@@ -46,4 +46,4 @@ kogany:
 zakura-common-ycash:
   commit: b4ab34e0d23b53bd7f695081c66e5883bf8cf92d  # kogany's [patch.crates-io] rev at kogany.commit (confirmed)
 yugen-bundler:
-  commit: e378bd4bc0c488156ff26f5001955eda93afd6d0      # unchanged since 6.24.1-beta6 (the deploy keeps the bundler's tools image, runbook I-4); confirm against the deployed image
+  commit: 31217c5107c47e7c4e43d893431ebb7fc2b6b557      # the deployed bundler: fast-testnet tools_image sha256:d908f1b8 (ycash-ops #113, bundler host since 2026-12-10; seeds moved to it at the 6.25 deploy, the e378bd4 b2verify lacks the cpu probe 6.25 requires)
