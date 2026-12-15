@@ -20,9 +20,9 @@ testnet:
   fast-set-id: none          # no fast attestor set ceremony in this release
   slow-vault-height: none
   slow-set-id: none
-  fast-pq-step1-height: 525856    # PQ-D29: the coinbase rule's step 1 (nPQCoinbaseHeight), about one day above the tip at deployment
-  fast-pq-step2-height: 533920    # PQ-D29: step 2, post-quantum coinbase only (nPQCoinbaseOnlyHeight), about one week after step 1
-  fast-sapling-wo-height: 535072  # PQ-D29/PQ-D13: Sapling withdraw-only (W), after step 2
+  fast-pq-step1-height: 527008    # PQ-D29: the coinbase rule's step 1 (nPQCoinbaseHeight), about one day above the tip at deployment
+  fast-pq-step2-height: 535072    # PQ-D29: step 2, post-quantum coinbase only (nPQCoinbaseOnlyHeight), about one week after step 1
+  fast-sapling-wo-height: 536224  # PQ-D29/PQ-D13: Sapling withdraw-only (W), after step 2
   bundle-height: placeholder # H_B of the state bundle the release pins; restarted on the new build before step 1 (release checklist RC-1)
 ycash6:
   commit: placeholder      # upgrade/pqready: #226 (coinbase rule, 6767548ec) merged; version 6.25.0-beta6 and notes to come
