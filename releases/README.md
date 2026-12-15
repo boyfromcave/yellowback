@@ -59,7 +59,7 @@ Every component is required. **The Yugen line** (release 6.23 and later, ycash6 
 is 12 or 13. `check --online` takes each commit on its repository's `upgrade/yugen` (or `repos.yaml`'s branch where it has none; yugen-bundler, outside `repos.yaml`, by its URL), checks the ycash6 and kogany tags, the RPC version constants of both nodes and ycash6's contract copy, the crate-fork revs pinned in their `Cargo.toml`, and hawkeye's wyec pin; there is no spec line for 12 or 13 yet, so the contract and spec copies are not compared.
 
 **The PQREADY line** (release 6.25 and later, `upgrade/pqready`; `releases/v6.25.0-beta6.yaml`) follows
-the Yugen line's rules with its commits on `upgrade/pqready`, and its `testnet:` section carries three
+the Yugen line's rules with its commits on `upgrade/pqready` (yugen-bundler, which has no `upgrade/pqready`, on its `upgrade/yugen`), and its `testnet:` section carries three
 more keys, required from 6.25 and unknown before: `fast-pq-step1-height`, `fast-pq-step2-height` and
 `fast-sapling-wo-height` (PQ-D29: the coinbase rule's two steps and Sapling withdraw-only W, compiled into
 both live nodes, release checklist RC-2). Each is a height or `none`; step 1 < step 2 <= W, and a later

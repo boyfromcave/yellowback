@@ -329,9 +329,12 @@ class Remote:
     def __init__(self, name, url, branch, scratch, extra=()):
         self.name, self.url, self.branch = name, url, branch
         self.dir = os.path.join(scratch, name + ".git")
-        # A Yugen repository may have only the extra branch (yugen-bundler: upgrade/yugen alone).
+        # A Yugen repository may have only an extra branch (yugen-bundler: upgrade/yugen alone, no upgrade/pqready).
         if extra and git("ls-remote", "--exit-code", url, "refs/heads/" + branch, check=False).returncode != 0:
-            self.branch = branch = extra[0]
+            for b in extra:
+                if b != branch and git("ls-remote", "--exit-code", url, "refs/heads/" + b, check=False).returncode == 0:
+                    self.branch = branch = b
+                    break
         git("clone", "-q", "--bare", "--filter=tree:0", "--single-branch", "--branch", branch, url, self.dir)
         # A release branch counts too (one rule with the qualification's proving run): release/*.
         git("fetch", "-q", "--filter=tree:0", "origin", "+refs/heads/release/*:refs/heads/release/*", cwd=self.dir)
@@ -418,11 +421,13 @@ def check_online_yugen(train, scratch, log=print):
             problems.append("%s: no url in repos.yaml or YUGEN_URLS" % name)
             continue
         commit = train[name]["commit"]
-        remote = remotes[name] = Remote(name, url, branch, scratch, extra=(lb,))
+        # A component outside repos.yaml (yugen-bundler) has no upgrade/pqready: its upgrade/yugen counts from 6.25.
+        extra = (lb,) if entry or lb == YUGEN_BRANCH else (lb, YUGEN_BRANCH)
+        remote = remotes[name] = Remote(name, url, branch, scratch, extra=extra)
         if not remote.on_branch(commit):
-            problems.append("%s: %s is not on %s or release/*" % (name, commit, " or ".join(remote.extra + [branch])))
+            problems.append("%s: %s is not on %s or release/*" % (name, commit, " or ".join(remote.extra + [remote.branch])))
             continue
-        log("ok   %-20s %s on %s or release/*" % (name, commit[:12], " or ".join(remote.extra + [branch])))
+        log("ok   %-20s %s on %s or release/*" % (name, commit[:12], " or ".join(remote.extra + [remote.branch])))
         tag = train[name].get("tag")
         if tag:
             tagged = remote.tag_commit(tag)
