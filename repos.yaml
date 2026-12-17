@@ -155,6 +155,12 @@ yew:
   branch: upgrade/yugen       # the Yugen line (lead architect, 2026-12-05: branches of record move to upgrade/yugen where the repository has one); upgrade/vault stays the vault-only line
   what: YEW, the mobile wallet for YEC (transparent and Sapling) and YED (transparent) (Flutter + Rust core)
 
+ycash-pq-paperwallet:
+  role: app
+  url: https://github.com/boyfromcave/Ycash-pq-paperwallet.git
+  branch: upgrade/vault      # net new, public; PQ addresses belong to the vault upgrade, no Yugen content
+  what: offline paper-wallet generator for Ycash post-quantum addresses (FN-DSA-512 sqf…, SLH-DSA sqs…): a CLI and one self-contained offline web page, built on YEW's key layer (yew-core pinned by git rev); no crypto of its own
+
 ref/yolo:
   role: reference
   url: https://github.com/yecdev/yolo.git
