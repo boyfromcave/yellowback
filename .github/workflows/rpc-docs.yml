@@ -1,4 +1,4 @@
-# rpc-docs: test and build the RPC documentation site from rpc-docs/, and on upgrade/vault publish it
+# rpc-docs: test and build the RPC documentation site from rpc-docs/, and on upgrade/pqready publish it
 # to GitHub Pages, served at rpc.ycash.team (rpc-docs/README.md, "Hosting").
 #
 # In plain words: every change to the RPC docs is checked and built; once it is merged, the built
@@ -8,7 +8,7 @@ name: rpc-docs
 
 on:
   push:
-    branches: [ upgrade/vault ]
+    branches: [ upgrade/pqready ]
     paths: [ 'rpc-docs/**', '.github/workflows/rpc-docs.yml' ]
   pull_request:
     paths: [ 'rpc-docs/**', '.github/workflows/rpc-docs.yml' ]
@@ -37,13 +37,13 @@ jobs:
       - name: Build the site
         run: python3 rpc-docs/build.py --out "$RUNNER_TEMP/site"
       - name: Upload the Pages artifact
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/upgrade/vault'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/upgrade/pqready'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/site
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/upgrade/vault'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/upgrade/pqready'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
