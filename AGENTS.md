@@ -43,7 +43,7 @@ yellowback-workspace/
 ├── zakura-common-ycash/ WORKING FORK of zakura-core/common (the common fork, kogany plan K-2): the zakura-* librustzcash crates and
 │                    zakura-zcash-script behind kogany's `[patch.crates-io]`. branch `upgrade/vault`, off `zakura-common-ycash-legacy`
 │                    (= the W0-b base commit, repos.yaml); kogany work on `upgrade/vault` (`vaults/kogany-compat` retired 2026-11-05)
-│                    (the branches above are the branches of record; the line being built is `upgrade/vault` — rule 2)
+│                    (the branches above are the branches of record; the line being built is `upgrade/pqready` — rule 2)
 ├── yew/             THE MOBILE WALLET (YEW), its own repo, branch `upgrade/vault` — plan docs/plans/yellowback-wallet-plan.md
 ├── yolo/            THE POOL SOFTWARE (yolo in Rust), its own repo, branch `upgrade/vault` — plan docs/plans/role-pool-regtest-plan.md
 ├── chain-viz/       THE CHAIN VISUALIZER (chain-viz), its own repo, branch `upgrade/vault` — plan docs/plans/chain-viz-plan.md
@@ -175,7 +175,7 @@ withdraw-only at a height never below step 2 (`docs/mapping.md` §26). Work arri
 requests. After the 6.25.0-beta6 release it becomes the GitHub default and `repos.yaml`'s branch in every
 repository, and `upgrade/yugen` and `upgrade/vault` are kept as records (the Yellowback lead architect approved this
 paragraph on 2026-12-13). The paragraphs below are the history of the earlier lines; where they say what `repos.yaml`
-records, `repos.yaml` itself is the authority (it names `upgrade/yugen` where a repository has one, since 2026-12-05).
+records, `repos.yaml` itself is the authority (since the beta6 release it names `upgrade/pqready` where a repository has one, realigned 2026-12-20; `upgrade/yugen` for inzyght, `upgrade/vault` for the net-new single-purpose repos, `main` for ycash-ops).
 **`upgrade/vault` was the line being built** (owner, 2026-10-06; `docs/plans/yellowback-upgrade-plan.md`):
 the integration branch in `ycash-dd`, `ycash6`, `librustzcash6` and every client repo (YecWallet,
 lightwalletd, YEW, yolo, chain-viz, x402-ycash), and the GitHub default branch of all of them.
@@ -201,7 +201,9 @@ of record below — is the **no-upgrade fallback**: its fixes merge `harden/yell
 `upgrade/vault`, never the other way; it is worked in `wt/` worktrees. The workspace repo itself,
 `yb-calibration` and `wyec` are on `upgrade/vault` too (GitHub default on all three since 2026-10-12;
 the workspace's and `yb-calibration`'s content serves both lines, and their `harden/yellowback`
-branches are the fallback's). **Every writable repo in this workspace checks out `upgrade/vault`.**
+branches are the fallback's). **Every writable repo checks out the branch `repos.yaml` records for it
+(the pqready paragraph above): `upgrade/pqready` where it exists, else `upgrade/vault`, with
+`inzyght` on `upgrade/yugen` and `ycash-ops` on `main`.**
 The branches of record named in this file are where the fallback work returns.
 
 **The current design is the vault network upgrade, with Yellowback as its rule module.** v3 (price
