@@ -44,17 +44,31 @@
 
     // Build output that should never be searched, watched or indexed. The parent folder contains
     // the nested clones, so these are excluded globally.
-    "files.exclude": { "**/.DS_Store": true },
+    "files.exclude": { "**/.DS_Store": true, "**/wt/**": true },
     "search.exclude": {
-      "**/.venv/**": true, "**/depends/built/**": true, "**/depends/sources/**": true, "**/depends/work/**": true,
+      "**/wt/**": true, "**/.venv/**": true, "**/depends/built/**": true, "**/depends/sources/**": true, "**/depends/work/**": true,
       "**/depends/*-apple-darwin*/**": true, "**/depends/*-linux-gnu*/**": true,
       "**/target/**": true, "**/build/**": true, "**/.deps/**": true, "**/*.o": true, "**/*.a": true, "**/*.Po": true,
       "**/src/leveldb/**": true, "**/src/secp256k1/**": true, "**/src/univalue/**": true, "**/src/crc32c/**": true
     },
     "files.watcherExclude": {
-      "**/.git/objects/**": true, "**/.venv/**": true, "**/depends/**": true, "**/target/**": true, "**/build/**": true
+      "**/wt/**": true, "**/.git/objects/**": true, "**/.venv/**": true, "**/depends/**": true, "**/target/**": true, "**/build/**": true
     },
-
+    "C_Cpp.files.exclude": {
+      "**/ref/**": true, "**/wt/**": true, "**/depends/**": true,
+      "**/target/**": true, "**/build/**": true, "**/.venv/**": true,
+      "**/deps/**": true, "**/vendor/**": true, "**/node_modules/**": true, "**/.dart_tool/**": true,
+      "**/.work/**": true, "**/.hypothesis/**": true, "**/qa/cache/**": true
+    },
+    // Pylance: the same trees are not analysed or indexed (the rg storms of 2026-11-10, utils/rg-watch.sh).
+    "python.analysis.exclude": [
+      "**/ref/**", "**/wt/**", "**/depends/**", "**/target/**", "**/build/**", "**/.venv/**", "**/node_modules/**"
+    ],
+    // Without this the include search is `${workspaceFolder}/**`: for the "workspace" root that is every
+    // nested clone, ref/ and wt/, searched once per #include (cpptools pinned a core, 2026-11-10).
+    "C_Cpp.default.includePath": ["${workspaceFolder}/src/**"],
+    "C_Cpp.intelliSenseCacheSize": 2048,
+    "C_Cpp.default.browse.limitSymbolsToIncludedHeaders": true,
     // Qt Designer forms are XML; Makefile.am and the depends recipes are Makefiles.
     "files.associations": { "*.ui": "xml", "Makefile.*.include": "makefile", "*.mk": "makefile" },
     "C_Cpp.default.cppStandard": "c++17",

@@ -43,7 +43,7 @@ yellowback-workspace/
 ├── zakura-common-ycash/ WORKING FORK of zakura-core/common (the common fork, kogany plan K-2): the zakura-* librustzcash crates and
 │                    zakura-zcash-script behind kogany's `[patch.crates-io]`. branch `upgrade/vault`, off `zakura-common-ycash-legacy`
 │                    (= the W0-b base commit, repos.yaml); kogany work on `upgrade/vault` (`vaults/kogany-compat` retired 2026-11-05)
-│                    (the branches above are the branches of record; the line being built is `upgrade/vault` — rule 2)
+│                    (the branches above are the branches of record; the line being built is `upgrade/pqready` — rule 2)
 ├── yew/             THE MOBILE WALLET (YEW), its own repo, branch `upgrade/vault` — plan docs/plans/yellowback-wallet-plan.md
 ├── yolo/            THE POOL SOFTWARE (yolo in Rust), its own repo, branch `upgrade/vault` — plan docs/plans/role-pool-regtest-plan.md
 ├── chain-viz/       THE CHAIN VISUALIZER (chain-viz), its own repo, branch `upgrade/vault` — plan docs/plans/chain-viz-plan.md
@@ -159,14 +159,24 @@ The file you want is under `ycash-dd/`.
 To re-pin deliberately (rare): `chmod -R u+w ref/<repo>` → checkout → `chmod -R a-w ref/<repo>`,
 and update the pins recorded in this file and in `docs/mapping.md`.
 
-### 2. All work happens in `ycash-dd/`, `yecwallet-dd/` and `lightwalletd-dd/` — and, for the 6.20.0 node line, in `ycash6/` and `librustzcash6/`, and for the third node line in `kogany/` and `zakura-common-ycash/` — on `upgrade/vault`; the branches of record are `feature/yellowback-price-attest` and, on the 6.20.0 line, `feature/yellowback`.
+### 2. All work happens in `ycash-dd/`, `yecwallet-dd/` and `lightwalletd-dd/` — and, for the 6.20.0 node line, in `ycash6/` and `librustzcash6/`, and for the third node line in `kogany/` and `zakura-common-ycash/` — on `upgrade/pqready`; the branches of record are `feature/yellowback-price-attest` and, on the 6.20.0 line, `feature/yellowback`.
 
-**`upgrade/vault` is the line being built** (owner, 2026-10-06; `docs/plans/yellowback-upgrade-plan.md`):
-the integration branch in `ycash-dd`, `ycash6`, `librustzcash6` and every client repo (YecWallet,
-lightwalletd, YEW, yolo, chain-viz, x402-ycash), and the GitHub default branch of all of them.
-`repos.yaml` records it and the main trees check it out (since 2026-10-06), so `make status` and
-`make pull` track it and integration happens in the main trees. Agents work in `wt/<name>` on
-`up/<name>` off `upgrade/vault`; the coordinator merges.
+**`upgrade/pqready` is the line being built** (lead architect, 2026-12-13; the PQREADY/beta6 release
+line): the integration branch and GitHub default in `ycash-dd`, `ycash6`, `librustzcash6`, `kogany`,
+`zakura-common-ycash` and every client repo that has it (YecWallet, lightwalletd, YEW, yolo,
+chain-viz, x402-ycash, ycash-infra). It succeeds two earlier lines, both kept as records and never
+committed to — `upgrade/vault` (the vault network upgrade, owner 2026-10-06) and `upgrade/yugen`
+(the Yugen line, lead architect 2026-12-05) — in the progression **`upgrade/vault` →
+`upgrade/yugen` → `upgrade/pqready`**. `repos.yaml` records it and the main trees check it out, so
+`make status` and `make pull` track it and integration happens in the main trees. Agents work in
+`wt/<name>` on `up/<name>` off `upgrade/pqready`; the coordinator merges. The net-new single-purpose
+repos with no pqready line stay where they are: `ycash-pq-paperwallet`, `kogany-site`,
+`ycash-team-site`, `yb-calibration`, `wyec` and `hawkeye` on `upgrade/vault`, `inzyght` on
+`upgrade/yugen`, `ycash-ops` on `main`.
+NOTE (2026-12-20): the vault-era sub-paragraphs that follow — kogany targeting `upgrade/vault`,
+in-term claims, the `harden/yellowback` fallback — describe those earlier lines as they stood; read
+them as history. The current line of record for every repo is whatever `repos.yaml` now names, and
+`upgrade/pqready` is where new work lands.
 **The kogany work targets `upgrade/vault`** (lead architect, 2026-11-05): from 2026-11-01 it was
 integrated on `vaults/kogany-compat`, merged back at the wave gates, and the W9 gate merge (kogany#1, #4)
 left the two branches identical, so the hop is retired. Kogany-related PRs in every repository target
@@ -186,7 +196,9 @@ of record below — is the **no-upgrade fallback**: its fixes merge `harden/yell
 `upgrade/vault`, never the other way; it is worked in `wt/` worktrees. The workspace repo itself,
 `yb-calibration` and `wyec` are on `upgrade/vault` too (GitHub default on all three since 2026-10-12;
 the workspace's and `yb-calibration`'s content serves both lines, and their `harden/yellowback`
-branches are the fallback's). **Every writable repo in this workspace checks out `upgrade/vault`.**
+branches are the fallback's). **Every writable repo in this workspace checks out the branch
+`repos.yaml` records for it (the progression above): `upgrade/pqready` where it exists, else
+`upgrade/vault`, with `inzyght` on `upgrade/yugen` and `ycash-ops` on `main`.**
 The branches of record named in this file are where the fallback work returns.
 
 **The current design is the vault network upgrade, with Yellowback as its rule module.** v3 (price
@@ -259,20 +271,25 @@ The ycash.team landing page goes in `ycash-team-site/` only — its own public r
 one-screen page per product), no build step, no dependencies, and no call to any node. Its facts
 come only from the products' own READMEs and release notes; its hosting (S3 + CloudFront at the apex,
 `www` redirecting) is in ycash-ops (`site/ycash-team`), and a push to `upgrade/vault` deploys it.
-On `upgrade/vault` the client rules above stand — yolo, chain-viz, x402-ycash and YEW still need no
-consensus or node change of their own — but each is a **client update** on its own `upgrade/vault`
+On `upgrade/pqready` the client rules above stand — yolo, chain-viz, x402-ycash and YEW still need no
+consensus or node change of their own — but each is a **client update** on its own `upgrade/pqready`
 branch: the new branch ID `0x6d5b7a31` for signing or verifying (x402 signs for the next block's
 branch, YEW signs vault spends; yolo needed no source change for the activation and is tested
-mining across it), `rpcversion` 11 (5 was the vault upgrade, 7 post-quantum owners, 8 the fee rules, 9 the
-scheme-visible post-quantum address prefixes, D-9, and 10 the beta3 additions to stock calls with no
+mining across it), `rpcversion` 14 (5 was the vault upgrade, 7 post-quantum owners, 8 the fee rules, 9 the
+scheme-visible post-quantum address prefixes, D-9, 10 the beta3 additions to stock calls with no
 `yed_*` shape change, B3-D5: `getcoinbasetemplatefor`, `transparentPools` in `getblock` and
 `getblockchaininfo`, the address of a post-quantum input, `gettransaction`'s real fee, the `-ydf`
-default 0, and 11 the beta4 price feed, D-8/D-10: v2 coinbase price tags with a post-quantum payout
-key, fee payees keyed by payee script, `yed_gettag.version`/`payoutScheme`; clients accept 11, and
-beta3 (10) is not supported going forward, item 10 of the beta4 list). The constant is `YELLOWBACK_RPC_VERSION` in
+default 0, 11 the beta4 price feed, D-8/D-10: v2 coinbase price tags with a post-quantum payout
+key, fee payees keyed by payee script, `yed_gettag.version`/`payoutScheme`, 12 and 13 the Yugen
+line's steps, D-Y: the `yugen_*` calls and free-movement fields that `upgrade/vault` and
+`upgrade/pqready` never took, and 14 the PQREADY slot and its coinbase rule, D-PQR:
+`getblocktemplate.pqcoinbase`, `getcoinbasetemplatefor.pqcoinbase`, the `getblockchaininfo.upgrades`
+PQReady entry and a post-quantum `-mineraddress`, with no `yed_*`/`vault_*`/`set_*` shape change;
+clients accept 14, and beta3 (10) is not supported going forward). The constant is `YELLOWBACK_RPC_VERSION` in
 `src/rpc/yellowback.cpp` on both C++ node lines and `YED_RPC_VERSION` in kogany's
-`crates/kogany-rpc/src/yed/mod.rs`; all three say 11 on `upgrade/vault` since the beta4
-consensus merge (ycash6 #145, ycash-dd #207, kogany #49, 2026-11-19). Hawkeye parses only the post-quantum owner shape and needs
+`crates/kogany-rpc/src/yed/mod.rs`; all three say 14 on `upgrade/pqready` (12 and 13 were the Yugen
+line's steps, which `ycash-dd` skipped; every node line converges at 14; the next step, 15, is the
+beta7/bonsai work in planning). Hawkeye parses only the post-quantum owner shape and needs
 9 or later, `hawkeye/README.md` "Node requirement"), and the vault primitive's read RPCs (lightwalletd's read-only vault
 calls, chain-viz's set/vault panels).
 

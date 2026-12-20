@@ -122,3 +122,33 @@ narrow it while iterating.
   copy of each first-party crate in `~/.cargo/shared-target` (and of every depends crate in
   `ycash6/target`), so those caches need pruning by crate name or a full `cargo clean` of the
   profile, not by age.
+
+## Dated reclaim scripts (`space-tier1-YYYYMMDD.sh`)
+
+One-off surveys of a particular day's disk situation, kept as a record. Each is dynamic (it
+classifies what is on disk when it runs, nothing is hard-coded) but its tier choices reflect the
+state found that day. Latest: `space-tier1-20261113.sh`, the post-beta2 cleanup.
+
+```bash
+DRY=1 bash utils/space-tier1-20261113.sh      # preview; prints every command, deletes nothing
+bash utils/space-tier1-20261113.sh            # tier 1: landed worktrees (merged PR at HEAD, or
+                                              #   ancestor of origin/upgrade/vault, or every changed
+                                              #   file identical there), idle scratch and .targets,
+                                              #   leftover rustc *.rcgu.o objects, docker, caches
+KILL=1 bash utils/space-tier1-20261113.sh     # first kill orphaned test nodes older than a day
+TIER2=1 bash utils/space-tier1-20261113.sh    # + ycash6/target, the unpublished kogany-beta1 snapshot,
+                                              #   idle build output in session scratchpads and worktrees
+```
+
+The "landed" test for a worktree uses `gh` (keyring login; the script unsets a stale `GH_TOKEN`)
+to find the merged PR for the branch and requires the worktree HEAD to equal, or be behind, the
+merged head. Squash merges therefore count, which `worktree-gc.sh`'s ancestry test alone cannot see.
+Worktrees pinned by a process, with modified tracked files, or with untracked files outside build
+directories are kept and the reason is printed.
+
+**Never delete a cache that something runs from.** `~/.cache/uv` is not a build cache: `uvx` runs
+long-lived tools from `~/.cache/uv/archive-v0/<hash>/`, among them the `aws-mcp` proxy that every
+Claude session keeps for days. Deleting it leaves those processes running without their files, and they fail on
+their next lazy import (`No module named 'rich.traceback'`). The reclaim scripts no longer touch it.
+Every other cache they clear is skipped while a process runs from it, has files open in it, or, for
+the cargo, gradle, Xcode, go and npm caches, while that tool is running.
