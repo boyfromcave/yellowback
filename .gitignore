@@ -43,3 +43,12 @@ __pycache__/
 # The RPC docs site, built by `make rpc-docs` (published by .github/workflows/rpc-docs.yml).
 /rpc-docs/_site/
 /inzyght/
+
+# Local validation-audit SQLite log (utils/validation_audit.py); each machine keeps its own.
+/utils/validation_audit.db
+/utils/validation_audit.db-journal
+/utils/validation_audit.db-wal
+/utils/validation_audit.db-shm
+
+# Local validation-audit archives (validation_audit.py archive output).
+/utils/archives/
