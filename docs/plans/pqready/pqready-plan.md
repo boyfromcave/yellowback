@@ -1,5 +1,9 @@
 # PQREADY plan: three upgrades, PQREADY → VAULT → YUGEN
 
+> **Note (beta7).** The rule this plan calls "Sapling withdraw-only" is named **Sapling no-deposit** after 6.25.0-beta6, and
+> the names made from it (option, RPC field, reject reason, train key) follow. Only the name changed, no height and no
+> rule: `docs/mapping.md` §26. The text below is the record of a finished run and keeps the old name.
+
 **Revision 6 (2026-12-13). For the Yellowback lead architect, whose decisions of 2026-12-12 and 2026-12-13 it records
 (§2.1, §3). `upgrade/pqready` is pushed in the node repositories; the slot is merged on every node line and in both crate forks,
 and the coinbase rule on every node line; Sapling withdraw-only is in review on ycash6 (#227) and kogany (#79) (§2). The

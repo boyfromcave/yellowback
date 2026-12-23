@@ -24,7 +24,7 @@ def train_text(version="6.22.0-rc1", commits=None, extra="", rpcversion=8, **net
               "slow-set-id": "none", "bundle-height": "none"}
     if int(version.split(".")[1]) >= rt.PQREADY_MINOR:   # the PQREADY line's fast-testnet heights (PQ-D29)
         values.update({"fast-pq-step1-height": "525856", "fast-pq-step2-height": "533920",
-                       "fast-sapling-wo-height": "535072"})
+                       rt.pqready_testnet(version)[2]: "535072"})
     values.update({k.replace("_", "-"): v for k, v in net.items()})
     out = ["# a release train", "release:", "  version: %s" % version, "  rpcversion: %d" % rpcversion,
            "  workspace: %s" % commits.get("workspace", "1" * 40), "testnet:"]
@@ -133,7 +133,7 @@ class Shape(unittest.TestCase):
         self.assertIn("TRAIN_TESTNET_FAST_PQ_STEP2_HEIGHT=533920", lines)
         self.assertIn("TRAIN_TESTNET_FAST_SAPLING_WO_HEIGHT=535072", lines)
         # Required from 6.25; unknown before it.
-        for key in rt.PQREADY_TESTNET:
+        for key in rt.pqready_testnet("6.25.0-beta6"):
             text = self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6")
             text = "\n".join(l for l in text.split("\n") if not l.startswith("  %s:" % key)) + "\n"
             self.assertIn("missing testnet.%s" % key, self.check(text, name))
@@ -158,6 +158,32 @@ class Shape(unittest.TestCase):
         self.assertEqual(pq(fast_pq_step2_height="placeholder"), [])
         self.assertIn("testnet.fast-pq-step2-height without testnet.fast-pq-step1-height",
                       pq(fast_pq_step1_height="none", fast_pq_step2_height="placeholder"))
+
+    def test_the_sapling_no_deposit_key_follows_the_version(self):
+        old, new = "fast-sapling-wo-height", "fast-sapling-nd-height"
+
+        def text(version):
+            stage = version.partition("-")[2]
+            return self.yugen_text(version=version, kogany_tag="v1.9.0-ycash.%s" % stage, fast_set_id=ATT)
+
+        for version in ("6.25.0-beta1", "6.25.0-beta6"):
+            self.assertEqual(rt.pqready_testnet(version)[2], old, version)
+        for version in ("6.25.0-beta7", "6.25.0-beta10", "6.25.0-rc1", "6.25.0", "6.25.1-beta1", "6.26.0-beta1"):
+            self.assertEqual(rt.pqready_testnet(version)[2], new, version)
+        for version, right, wrong in (("6.25.0-beta6", old, new), ("6.25.0-beta7", new, old), ("6.25.0-rc1", new, old)):
+            name, good = "v%s.yaml" % version, text(version)
+            self.assertEqual(self.check(good, name), [])
+            self.assertIn("TRAIN_TESTNET_%s=535072" % right.upper().replace("-", "_"), rt.pins(rt.parse_flat(good, "x")))
+            # The wrong key for the version, and both keys at once: refused.
+            self.assertEqual(self.check(good.replace(right, wrong), name),
+                             ["missing testnet.%s" % right, "unknown field testnet.%s" % wrong])
+            both = good.replace("  %s:" % right, "  %s: 535072\n  %s:" % (wrong, right))
+            self.assertEqual(self.check(both, name), ["unknown field testnet.%s" % wrong])
+        # The order rule is the same under the new key.
+        below = text("6.25.0-beta7").replace("%s: 535072" % new, "%s: 533919" % new)
+        self.assertIn("testnet.fast-pq-step2-height 533920 is above testnet.%s 533919" % new, self.check(below, "v6.25.0-beta7.yaml"))
+        alone = text("6.25.0-beta7").replace("fast-pq-step2-height: 533920", "fast-pq-step2-height: none")
+        self.assertIn("testnet.%s without testnet.fast-pq-step2-height" % new, self.check(alone, "v6.25.0-beta7.yaml"))
 
     def test_a_skeleton_passes_its_shape_and_lists_its_placeholders(self):
         text = train_text(version="6.22.0-beta3").replace("  rpcversion: 8", "  rpcversion: placeholder")

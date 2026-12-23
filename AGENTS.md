@@ -178,7 +178,7 @@ before Vault) carries the two post-quantum signature schemes (`OP_CHECKPQSIG` 0x
 the post-quantum addresses and the two-step rule that moves coinbase outputs to post-quantum addresses (step 1 and
 step 2, heights of their own per network, not upgrades); VAULT keeps the vault primitive, the set opcodes,
 `OP_CHECKSEQUENCEVERIFY`, the wYEC template and the YED module; YUGEN keeps the Yugen pool and gains Sapling
-withdraw-only at a height never below step 2 (`docs/mapping.md` §26). Work arrives on `upgrade/pqready` as pull
+no-deposit (called withdraw-only up to 6.25.0-beta6) at a height never below step 2 (`docs/mapping.md` §26). Work arrives on `upgrade/pqready` as pull
 requests. Since the 6.25.0-beta6 release it IS the GitHub default and `repos.yaml`'s branch in every
 repository that has it (defaults switched 2026-12-20), and `upgrade/yugen` and `upgrade/vault` are kept as records (the Yellowback lead architect approved this
 paragraph on 2026-12-13). The paragraphs below are the history of the earlier lines; where they say what `repos.yaml`
