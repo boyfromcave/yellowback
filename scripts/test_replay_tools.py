@@ -12,6 +12,7 @@ Bonsai files is read as well.
 
 import base64
 import copy
+import hashlib
 import http.server
 import json
 import os
@@ -568,6 +569,8 @@ class ScanTest(unittest.TestCase):
         with open(result) as f:
             self.assertEqual([(x['height'], x['kind']) for x in json.load(f)['findings']],
                              [(5, 'coin-unknown'), (5, 'script-c3'), (6, 'coin-unknown'), (7, 'out-bonsai')])
+        self.assertIn('coin-unknown: a deposit of output 0 of an unknown coin: the node at', out)
+        self.assertNotIn('index', out)
         # A node that fails in another way, or an ordinary input, still stops the scan.
         self.chain.fail = {('getrawtransaction', '99' * 32, 0): 'use -txindex'}
         self.assertEqual(self.run_scan('--from', 1)[0], 2)
@@ -599,6 +602,28 @@ class ScanTest(unittest.TestCase):
         self.assertIn('reorganisation', out)
         with mock.patch.object(scan, 'FORMS_VERSION', 99):
             self.assertEqual(self.run_scan('--from', 1, '--state', state)[0], 2)
+
+    def test_a_record_names_its_script_and_only_that_script_resumes_it(self):
+        self.plain(6)
+        with open(scan.__file__, 'rb') as f:
+            own = hashlib.sha256(f.read()).hexdigest()
+        state, result = (os.path.join(self.dir.name, n) for n in ('state', 'result'))
+        code, out = self.run_scan('--from', 1, '--to', 4, '--state', state, '--json', result)
+        self.assertEqual(code, 0)
+        self.assertIn('SHA-256 ' + own, out)
+        for path in (state, result):
+            with open(path) as f:
+                self.assertEqual(json.load(f)['script_sha256'], own)
+        with mock.patch.object(scan, 'SCRIPT_SHA256', '00' * 32):
+            code, out = self.run_scan('--from', 1, '--state', state)
+        self.assertEqual(code, 2)
+        self.assertIn('script_sha256', out)
+        with open(state) as f:
+            old = json.load(f)
+        del old['script_sha256']
+        with open(state, 'w') as f:
+            json.dump(old, f)
+        self.assertEqual(self.run_scan('--from', 1, '--state', state)[0], 2)
 
     def test_wrong_bytes_are_noticed(self):
         self.plain(6)
@@ -769,6 +794,18 @@ class CompareTest(unittest.TestCase):
         a, b = Node(), Node()
         a.gone, b.state = {'getaddressutxos'}, 'ce'
         self.assertEqual(self.judge(a, b)[1], 'DIFFERENT')
+
+    def test_records_name_the_scripts(self):
+        want = {}
+        for module in (rc, scan):
+            with open(module.__file__, 'rb') as f:
+                want[os.path.basename(module.__file__)] = hashlib.sha256(f.read()).hexdigest()
+        a, b = self.shot(Node()), self.shot(Node())
+        self.assertEqual(a['scripts'], want)
+        b['scripts'] = {'replay_compare.py': '00' * 32}
+        text = '\n'.join(rc.table(a, b, *rc.compare(a, b)))
+        self.assertEqual(text.count(want['replay_compare.py']), 2)              # recorded A, and compared
+        self.assertIn('recorded by replay_compare.py SHA-256 ' + '00' * 32, text)
 
     def test_other_tips(self):
         other = Node()

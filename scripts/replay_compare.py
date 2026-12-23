@@ -38,7 +38,12 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from scan_pq_forms import SCRIPT_SHA256 as SCAN_SHA256  # noqa: E402
 from scan_pq_forms import Refused, Rpc, RpcError, ScanError, version_of  # noqa: E402
+
+with open(os.path.abspath(__file__), 'rb') as _f:       # at the start, so that it is the code that runs
+    SCRIPT_SHA256 = hashlib.sha256(_f.read()).hexdigest()
+SCRIPTS = {'replay_compare.py': SCRIPT_SHA256, 'scan_pq_forms.py': SCAN_SHA256}      # the second one is imported
 
 FORMAT = 'ycash-replay-snapshot-1'
 LINES = ('ycash6', 'ycash-dd', 'kogany')
@@ -126,8 +131,8 @@ def collect(node, line, height, addresses, state_digest=None, first=0):
     best = before[1]
     if not 0 <= first <= height:
         raise Refused('--from %d is not between 0 and %d' % (first, height))
-    snapshot = {'format': FORMAT, 'line': line, 'version': version_of(node), 'height': height, 'hash': best,
-                'genesis': node.call('getblockhash', 0), 'first': first,
+    snapshot = {'format': FORMAT, 'scripts': SCRIPTS, 'line': line, 'version': version_of(node),
+                'height': height, 'hash': best, 'genesis': node.call('getblockhash', 0), 'first': first,
                 'addresses': hashlib.sha256('\n'.join(addresses).encode()).hexdigest(),
                 'address_count': len(addresses), 'values': {}}
     try:
@@ -297,10 +302,16 @@ def compare(a, b, digest_tool=None, yed_not_served=False):
     return rows, DIFFERENT if DIFFERENT in states else MISSING if MISSING in states else 'EQUAL'
 
 
+def scripts_of(scripts):
+    return ', '.join('%s SHA-256 %s' % i for i in scripts.items()) or 'an unknown script'
+
+
 def table(a, b, rows, result):
     out = ['Height %d, hash %s%s' % (a['height'], a['hash'], '' if a['hash'] == b['hash'] else ' and ' + b['hash'])]
     for name, s in (('A', a), ('B', b)):
-        out.append('%s: %s, %s, build %s' % (name, s['line'], s['version'], s['build']))
+        out.append('%s: %s, %s, build %s; recorded by %s' % (name, s['line'], s['version'], s['build'],
+                                                             scripts_of(s.get('scripts') or {})))
+    out.append('Compared by ' + scripts_of(SCRIPTS))
     out += ['', '| Value | Result | Detail |', '|---|---|---|']
     out += ['| %s | %s | %s |' % (n, s, d.replace('|', '\\|').replace('\n', ' ')) for n, s, d in rows]
     return out + ['', 'RESULT at height %d: %s' % (a['height'], result)]

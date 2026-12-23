@@ -34,7 +34,8 @@ Not visible: the conditions of a P2SH coin that is not spent yet. The result say
 Transfers inside a Yugen bundle are read too; the chain may have skipped them.
 
 Every spent output is looked up, which needs a transaction index: ycashd with -txindex=1, or koganyd.
---tx-rpc names a second node of the same network for this. --state makes the scan resumable.
+--tx-rpc names a second node of the same network for this. --state makes the scan resumable, by the
+same file of this script only: every record holds its SHA-256.
 
 Exit 0: whole range scanned, nothing found. 1: whole range scanned, findings. 2: REFUSED or an error,
 3: interrupted; the range is then NOT complete. Python 3.11 or later, standard library only.
@@ -58,6 +59,9 @@ OP_CHECKPQSIG, OP_CHECKPQMULTISIG = 0xc2, 0xc3
 SHARED_MARKER = 0x11
 # The size of the last chunk of a signature with its hash type: 7,857, 667 and 7,813 bytes in 520s.
 LAST_SIG_CHUNKS = {57: 1, 147: 2, 13: 3}
+
+with open(os.path.abspath(__file__), 'rb') as _f:       # at the start, so that it is the code that runs
+    SCRIPT_SHA256 = hashlib.sha256(_f.read()).hexdigest()
 
 LIMITS = 'Not visible, so not covered: the conditions of a P2SH coin that is not spent yet.'
 
@@ -476,9 +480,11 @@ class Scan:
         try:
             raw = self.tx_node.call('getrawtransaction', show(txid), 0)
         except RpcError as e:
-            kind = UnknownCoin if e.code == -5 and 'txindex' not in e.text else Refused
-            raise kind('the node at %s cannot find transaction %s, so it has no full transaction index (-txindex=1) '
-                          'or another chain: %s' % (self.tx_node.address, show(txid), e.text)) from None
+            if e.code == -5 and 'txindex' not in e.text:
+                raise UnknownCoin('the node at %s does not know transaction %s: %s'
+                                  % (self.tx_node.address, show(txid), e.text)) from None
+            raise Refused('the node at %s cannot look up transaction %s. It needs a full transaction index '
+                          '(-txindex=1): %s' % (self.tx_node.address, show(txid), e.text)) from None
         r = Reader(bytes.fromhex(raw))
         tx = read_tx(r)
         if tx.txid != txid or r.at != len(r.data):
@@ -504,8 +510,8 @@ class Scan:
         try:
             spent = self.spent(txid, n)
         except UnknownCoin as e:
-            return [('coin-unknown', 'a deposit of output %d of %s, a coin the node does not know: %s' % (
-                n, show(txid), e))] + [(k, 'the scriptSig: ' + w) for k, w in forms(script_sig, output=False)]
+            return [('coin-unknown', 'a deposit of output %d of an unknown coin: %s' % (n, e))] + [
+                (k, 'the scriptSig: ' + w) for k, w in forms(script_sig, output=False)]
         return spend_forms(script_sig, spent)
 
     def scan_block(self, height, block):
@@ -570,7 +576,7 @@ def load(path, fresh):
         return fresh
     with open(path) as f:
         state = json.load(f)
-    for key in ('forms_version', 'network', 'genesis', 'from'):
+    for key in ('script_sha256', 'forms_version', 'network', 'genesis', 'from'):
         if state.get(key) != fresh[key]:
             raise Refused('the state file %s has %s %r, this scan has %r: use another --state file'
                           % (path, key, state.get(key), fresh[key]))
@@ -600,8 +606,8 @@ def scan_range(args, node, tx_node, out):
         raise Refused('the range %d to %d is not inside 1 to %d, the tip of the node' % (args.first, last, tip))
     scan = Scan(node, tx_node)
     scan.check_index()
-    state = load(args.state, {'forms_version': FORMS_VERSION, 'network': args.network, 'genesis': genesis,
-                              'from': args.first, 'next': args.first, 'last_hash': None, 'findings': [],
+    state = load(args.state, {'script_sha256': SCRIPT_SHA256, 'forms_version': FORMS_VERSION,
+                              'network': args.network, 'genesis': genesis, 'from': args.first, 'next': args.first, 'last_hash': None, 'findings': [],
                               'versions': [], 'transactions': 0})
     if versions not in state['versions']:
         state['versions'].append(versions)
@@ -656,6 +662,7 @@ def scan_range(args, node, tx_node, out):
     save(args.state, state)
     out('Network:   %s (genesis %s)' % (args.network, genesis))
     out('Node:      %s' % '; '.join(state['versions']))
+    out('Script:    scan_pq_forms.py, SHA-256 %s' % SCRIPT_SHA256)
     out('Scanned:   heights %d to %d, %d blocks, %d transactions, forms version %d' % (
         args.first, last, last - args.first + 1, state['transactions'], FORMS_VERSION))
     out('Last block scanned: height %d, hash %s' % (last, state['last_hash']))
