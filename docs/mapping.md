@@ -1535,7 +1535,9 @@ the Rust crates), and "Zakura" means `ref/zakura` (`kogany-legacy`, `b44ec121d`;
 crates of `zakura-core/common` it locks, which the common fork `zakura-common-ycash` carries
 (K-2). The plan is `docs/plans/kogany/kogany-yellowback-plan.md`; its K-numbers are its §0 decisions,
 its W-numbers its waves, its §3 W0-d path set the consensus paths the kogany CI audits. A `§`
-reference inside a row below (§3b, §4.2, §9, …) is that plan's section, not this file's.
+reference inside a row below (§3b, §4.2, §9, …) is that plan's section, not this file's. Until the sync, code of a newer
+upstream release is cited as `zakura@<tag>:path:line` (`zakura@v1.10.2:…`; `zakura@v1.11.0:…` for shared authorization)
+and read from that tag inside `ref/zakura` (AGENTS.md rule 1); a citation without a tag is at the pin.
 
 The traps the kogany plan's five surveys found, deduplicated, in rule-4 form, pasted from
 `docs/plans/kogany/kogany-yellowback-plan.md` §10 (W0-a). New traps found while porting are added

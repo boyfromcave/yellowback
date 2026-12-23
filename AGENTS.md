@@ -164,6 +164,10 @@ The file you want is under `ycash-dd/`.
 To re-pin deliberately (rare): `chmod -R u+w ref/<repo>` → checkout → `chmod -R a-w ref/<repo>`,
 and update the pins recorded in this file and in `docs/mapping.md`.
 
+Fetching upstream release tags into `ref/zakura` is allowed until the sync, a checkout is not
+(`git -C ref/zakura fetch --no-tags origin tag v1.10.2 tag v1.11.0`): the pin and the working tree stay as they are, and
+a search must name the tag (`git -C ref/zakura grep <text> v1.10.2`), because a plain `grep` still reads the pin.
+
 ### 2. All work happens in `ycash-dd/`, `yecwallet-dd/` and `lightwalletd-dd/` — and, for the 6.20.0 node line, in `ycash6/` and `librustzcash6/`, and for the third node line in `kogany/` and `zakura-common-ycash/` — on `upgrade/vault`; the branches of record are `feature/yellowback-price-attest` and, on the 6.20.0 line, `feature/yellowback`.
 
 **`upgrade/pqready` is the line being built** (the Yellowback lead architect, 2026-12-12;
