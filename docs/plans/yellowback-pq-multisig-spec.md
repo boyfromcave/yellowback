@@ -235,13 +235,13 @@ repository, written by `scripts/pq_multisig.py vectors --write` and proved by `s
 
 | Key | Rows |
 |---|---|
-| `constants` | The values of 3.1 and the three address versions |
+| `constants` | The values of 3.1, the container bound of 4.4 and the three address versions |
 | `keys` | 16 test keys: `seed` (48 bytes), `pk`, `hash` (the key hash), the `sqf`/`tqf`/`rqf` `addresses` |
 | `policies` | `name`, `k`, `n`, `keyhashes` in the order supplied (**not sorted**), `policy`, `policyhash`, `script`, `addresses`, `scriptsig_size`, `standard` (relay accepts such a spend), `create_error` (`pqmultisig_create`, empty if none) and, where a wallet may create it, the main-network `record` of 4.2 |
 | `invalid_policies` | `reason`, `policy`, `error`: always `PQ_MULTISIG_POLICY`. The 546-byte one cannot be pushed: test it with the parser only |
 | `invalid_addresses` | `network`, `reason`, `address`: refused on that network. Reasons: `yed-form` (`ybk`, `ytk`, `yrk`), `truncated`, `extended`, `bad-checksum`, `unknown-version`, `other-network` |
 | `containers` | `name`, `network` (of the reader), `container`, `error` (the RPC error of `pqmultisig_decode`, empty if it is read). A container that is read also has `decode`, `combine_error` (combining it alone) and `finalize_error`; a complete one has `hex` and `txid` of the final transaction |
-| `combines` | `name`, `network`, `containers` in the order given, `error`, and `result` where there is one |
+| `combines` | `name`, `network`, `containers` in the order given, `error`, and `result` where there is one. The reverse order gives the same |
 
 In `decode`, amounts are zatoshi and `outputs` has the `script`, so that no reader depends on another's address code.
 `signers` names each key by its `address`, the `key` of the RPC. The RPC of 4.3 shows YEC amounts and addresses. (A field named `key`
@@ -399,6 +399,7 @@ A reader checks in this order and stops at the first failure. It checks sizes be
 
 | # | It refuses | Error |
 |---|---|---|
+| 0 | More than 1,398,104 characters, before anything is decoded; then more than **1,048,576 bytes** decoded | `pqmultisig-container-malformed` |
 | 1 | Text that is not canonical base64 (encoding the bytes again must give the same text); a wrong magic | `pqmultisig-container-malformed` |
 | 2 | A version other than 1 | `pqmultisig-container-version` |
 | 3 | A wrong checksum, or fewer bytes than the fixed parts need | `pqmultisig-container-malformed` |
@@ -410,15 +411,30 @@ A reader checks in this order and stops at the first failure. It checks sizes be
 "Out of range" is below 0 or above 21,000,000 YEC. `TX_PQPKH` means every scheme of `pq::IsPlainScheme`. A signature is **not**
 a reason to refuse: a record is valid if every one of its signatures ends in `0x01` and verifies, and `decode` reports
 `valid` for each. Whether the branch ID is the next block's (`pqmultisig-branch-changed`), whether the transaction has
-expired (`pqmultisig-expired`) and whether the coins exist need a node's state, so the vectors do not cover them.
+expired (`pqmultisig-expired`) and whether the coins exist need a node's state, so the vectors do not cover them. The size
+bound has no row either, because of its size: `scripts/pq_multisig.py check` builds a container at the bound and one byte above.
 
 Combining is a union of signer records. All bytes from `magic` to `amounts` must be equal in all of them, which is
 checked first (`pqmultisig-container-mismatch`). An invalid signer record is an error that names its key
-(`pqmultisig-signature-invalid`). If two inputs give different valid records for one key, the first is kept, so only then does the order
-of the inputs change the result.
+(`pqmultisig-signature-invalid`). If several inputs hold different valid records for
+one key, the record with the smallest bytes is kept (compared as unsigned bytes over the whole record). So the order of
+the inputs never changes the result. A union above the size bound is refused with `pqmultisig-container-malformed`.
 
-Sizes (computed): a full 2-of-3 with one input and two outputs is 3,439 bytes. The largest, 5-of-16 with 40 inputs,
-is 140,530 bytes, or 187,376 characters of base64. So a file or a paste always works, and one QR code does not.
+**Sizes** (computed, two outputs). A full 2-of-3 with one input is 3,439 bytes. With `k` signers, the largest is 2-of-16 with
+100 inputs: 140,776 bytes, or 187,704 characters of base64. So a file or a paste always works, and one QR code does not.
+More than `k` people may sign, and each adds `898 + 667 × inputs` bytes:
+
+| Set, with the most inputs of 3.4 | `k` signers | All 16 signers |
+|---|---|---|
+| 5-of-16, 40 inputs | 140,530 | 443,888 |
+| 3-of-16, 66 inputs | 138,674 | 722,634 |
+| 2-of-16, 96 inputs | 135,244 | 1,044,264 |
+| 2-of-16, 100 inputs (the wallet limit) | 140,776 | **1,087,148**, above the bound |
+
+**Why the bound is 1,048,576 bytes.** A container is hostile input: a reader must know the most memory it can need before
+it decodes. 1 MiB holds every payment a wallet can make with its `k` signers seven times over, and all 16 signers up to 96
+inputs. With 97 to 100 inputs it holds 15 signer records, where 1 or 2 are needed. The text limit alone is not
+enough: 1,398,104 characters can also hold 1,048,577 or 1,048,578 bytes.
 
 ### 4.5 Screens
 

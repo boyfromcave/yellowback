@@ -643,6 +643,8 @@ def sign(tx, n_in, spent, keys, policy, branch_id=BRANCH_PQREADY):
 MAGIC = b"YPMT"
 MALFORMED = "pqmultisig-container-malformed"
 SHAPE = "pqmultisig-container-shape"
+MAX_CONTAINER = 1_048_576                          # bytes, decoded
+MAX_CONTAINER_TEXT = 1_398_104                     # characters: 4 * ceil(MAX_CONTAINER / 3)
 
 
 def output_known(script):
@@ -681,10 +683,14 @@ class Container:
     @classmethod
     def decode(cls, text, network):
         """Every refusal of spec 4.4, in the order of its table."""
+        if len(text) > MAX_CONTAINER_TEXT:
+            raise ContainerError(MALFORMED)
         try:
             raw = base64.b64decode(text, validate=True)
         except (binascii.Error, ValueError) as e:
             raise ContainerError(MALFORMED) from e
+        if len(raw) > MAX_CONTAINER:               # that many characters can also hold one or two bytes more
+            raise ContainerError(MALFORMED)
         if base64.b64encode(raw).decode() != text or len(raw) < 5 or raw[:4] != MAGIC:
             raise ContainerError(MALFORMED)
         if raw[4] != 1:
@@ -775,7 +781,8 @@ class Container:
 
 
 def combine(containers):
-    """The union of the signer records. The first of two valid records for one key is kept."""
+    """The union of the signer records. Of several valid records for one key, the one with the smallest bytes is
+    kept, so the order of the containers never matters."""
     if len({c.head() for c in containers}) != 1:
         raise ContainerError("pqmultisig-container-mismatch")
     union = {}
@@ -783,9 +790,14 @@ def combine(containers):
         for index, record in sorted(c.signers.items()):
             if not c.valid(index):
                 raise ContainerError("pqmultisig-signature-invalid")
-            union.setdefault(index, record)
+            # Index and key are the same in both records, so this compares the whole records.
+            if index not in union or b"".join(record[1]) < b"".join(union[index][1]):
+                union[index] = record
     first = containers[0]
-    return Container(first.network, first.branch_id, first.tx, first.policy, first.amounts, union)
+    result = Container(first.network, first.branch_id, first.tx, first.policy, first.amounts, union)
+    if len(result.body()) + 32 > MAX_CONTAINER:
+        raise ContainerError(MALFORMED)
+    return result
 
 
 def seal(body):
@@ -921,8 +933,9 @@ def container_rows():
     # Key 0 signs again with other randomness: valid, and not the same bytes.
     pk0 = keys[0]
     message = sighash(base.tx, 0, base.spent()[0][1], base.amounts[0], base.branch_id)
-    again = Container(base.network, base.branch_id, base.tx, base.policy, base.amounts,
-                      {0: (pk0["pk"], [sign_message(pk0, message, "signed again")])})
+    again, third_time = (Container(base.network, base.branch_id, base.tx, base.policy, base.amounts,
+                                   {0: (pk0["pk"], [sign_message(pk0, message, label)])})
+                         for label in ("signed again", "signed a third time"))
 
     rows = []
 
@@ -1041,15 +1054,23 @@ def container_rows():
     other_amount = Container("regtest", BRANCH_PQREADY, base.tx, policy, [base.amounts[0] + 1]).add(keys[1])
     other_branch = Container("regtest", BRANCH_VAULT, base.tx, policy, base.amounts).add(keys[1])
     s1, s2, s3 = ("2-of-3, signer %d" % i for i in (1, 2, 3))
-    names.update({"other coin": other_tx.encode(), "other amount": other_amount.encode(),
+    names.update({"signer 1, third signature": third_time.encode(),
+                  "signer 1, changed": with_signature(one, 0, 0, flip).encode(), "other coin": other_tx.encode(), "other amount": other_amount.encode(),
                   "other branch": other_branch.encode()})
+    again1, third1 = "2-of-3, signer 1 signed again", "signer 1, third signature"
     combines = []
     for title, parts in [("two signers", [s1, s2]), ("two signers, other order", [s2, s1]),
                          ("three signers", [s3, s1, s2]), ("overlap", ["2-of-3, signers 1 and 2",
                                                                        "2-of-3, signers 2 and 3"]),
                          ("nobody and one", ["2-of-3, no signer", s2]), ("the same file twice", [s1, s1]),
-                         ("one key, two valid signatures: the first is kept", [s1, "2-of-3, signer 1 signed again"]),
-                         ("one key, two valid signatures, other order", ["2-of-3, signer 1 signed again", s1]),
+                         ("one key, two valid signatures: the smaller is kept", [s1, again1]),
+                         ("one key, two valid signatures, other order", [again1, s1]),
+                         ("one key, three valid signatures", [s1, again1, third1]),
+                         ("one key, three valid signatures, order 2", [again1, third1, s1]),
+                         ("one key, three valid signatures, order 3", [third1, s1, again1]),
+                         ("one key, three valid signatures, and signer 2", [third1, s2, again1, s1]),
+                         ("one key, a valid and a changed signature", [s1, "signer 1, changed"]),
+                         ("one key, a changed and a valid signature", ["signer 1, changed", s1]),
                          ("a coin differs", [s1, "other coin"]), ("an amount differs", [s1, "other amount"]),
                          ("the branch ID differs", [s1, "other branch"]),
                          ("a changed signature", [s1, "2-of-3, signature of signer 2 changed"])]:
@@ -1071,7 +1092,7 @@ def static_vectors():
                    "memory order. Amounts are zatoshi. Keys and signatures use fixed randomness: for tests only.",
         "constants": {"opcode": OP_CHECKPQMULTISIG, "policytag": POLICY_TAG.decode(), "scheme": SCHEME_FALCON,
                       "maxkeys": MAX_KEYS, "maxstandardk": MAX_STANDARD_K, "hashtype": SIGHASH_ALL,
-                      "maxstandardscriptsig": MAX_STANDARD_SCRIPTSIG,
+                      "maxstandardscriptsig": MAX_STANDARD_SCRIPTSIG, "maxcontainer": MAX_CONTAINER,
                       "versions": {net: "%06x" % PREFIXES[net][1] for net in NETWORKS}},
         "keys": [{"seed": key["seed"].hex(), "pk": key["pk"].hex(), "hash": key["hash"].hex(),
                   "addresses": {net: key_address(net, key["hash"]) for net in NETWORKS}} for key in test_keys(16)],
@@ -1168,10 +1189,59 @@ def cmd_sizes():
         row = (len(sig) + 43, whole, whole * 5000 // 1000, min(4000 // (20 * k), 100))
         print("%-7s %6d %37d %20d %12d" % ("%d-of-%d" % (k, n), *row))
         c.that(row == want, "the table of spec 3.4 at %d-of-%d" % (k, n))
+    print("\ncontainer bytes, 2 outputs      k signers   all n signers   (bound: %d)" % MAX_CONTAINER)
+    for k, n, inputs, want in ((2, 3, 1, (3439, 5004)), (5, 16, 40, (140530, 443888)), (3, 16, 66, (138674, 722634)), (2, 16, 96, (135244, 1044264)),
+                               (2, 16, 97, (136627, 1054985)), (2, 16, 100, (140776, 1087148))):
+        tx = Tx([(bytes(36), b"", 0)] * inputs, [(0, bytes(35))] * 2)
+        row = tuple(len(Container("regtest", 0, tx, raw_policy(k, n, [bytes(32)] * n), [0] * inputs,
+                                  {i: (bytes(PK_BYTES), [bytes(SIG_BYTES)] * inputs) for i in range(m)}).body()) + 32
+                    for m in (k, n))
+        print("%-7s %3d inputs %23d %15d" % ("%d-of-%d" % (k, n), inputs, *row))
+        c.that(row == want, "container size of %d-of-%d with %d inputs" % (k, n, inputs))
     dust = 3 * ((44 + scriptsig_size(5, 16) + 43) * 100 // 1000)
     print("dust at 100 zat/kB: %d zat" % dust)
     c.that(dust == 2541, "dust")
     return c.done("sizes")
+
+
+def sized_container(size):
+    """A readable container of exactly `size` bytes: 85 inputs, 15 or 16 signer records, filled up with outputs."""
+    keys = sorted(test_keys(16), key=lambda key: key["hash"])
+    policy = make_policy(1, [key["hash"] for key in keys])
+    inputs = 85                                                          # odd, so 15 and 16 records differ in parity
+    tx = Tx([(prevout("size", i), b"", 0) for i in range(inputs)], [(0, P2PKH)] * 2000)   # over 65,535 bytes from the start
+    for count in (15, 16):
+        c = Container("regtest", BRANCH_PQREADY, tx, policy, [1000] * inputs,
+                      {i: (keys[i]["pk"], [bytes(SIG_BYTES)] * inputs) for i in range(count)})
+        room = size - 32 - len(c.body())
+        if room >= 0 and room % 2 == 0:
+            # 34 bytes for a P2PKH output, 32 for a P2SH one
+            small = next(s for s in range(17) if (room - 32 * s) % 34 == 0)
+            tx.vout += [(0, P2SH)] * small + [(0, P2PKH)] * ((room - 32 * small) // 34)
+            return c.encode()
+    raise ValueError("no container of this size")
+
+
+def check_bound(c):
+    """The container bound of spec 4.4. These are too large for the vector file."""
+    c.that(4 * -(-MAX_CONTAINER // 3) == MAX_CONTAINER_TEXT, "the bound in characters")
+    exact, above = sized_container(MAX_CONTAINER), sized_container(MAX_CONTAINER + 1)
+    c.that(len(base64.b64decode(exact)) == MAX_CONTAINER and len(base64.b64decode(above)) == MAX_CONTAINER + 1
+           and len(exact) == len(above) == MAX_CONTAINER_TEXT, "the sizes of the two containers")
+    for text, want in ((exact, ""), (above, MALFORMED), (exact + "AAAA", MALFORMED)):
+        try:
+            Container.decode(text, "regtest")
+            got = ""
+        except ContainerError as e:
+            got = str(e)
+        c.that(got == want, "a container of %d characters: %s" % (len(text), got or "read"))
+    # The refused one has no other fault: without the bound it is read.
+    saved = globals()["MAX_CONTAINER"]
+    try:
+        globals()["MAX_CONTAINER"] = saved + 1
+        c.that(Container.decode(above, "regtest").encode() == above, "the larger container has another fault")
+    finally:
+        globals()["MAX_CONTAINER"] = saved
 
 
 WORKED = {  # spec 3.8
@@ -1238,12 +1308,19 @@ def cmd_check(path):
             for i in range(len(tx.vin)):
                 c.that(evaluate(tx, i, container.spent(), RELAY_FLAGS, container.branch_id) == "OK"
                        and standard_input(tx.vin[i][1]), "finalized transaction of %s, input %d" % (row["name"], i))
+    check_bound(c)
     for row in data["combines"]:
         try:
             result, error = combine([Container.decode(x, row["network"]) for x in row["containers"]]).encode(), ""
         except ContainerError as e:
             result, error = None, str(e)
         c.that((error, result) == (row["error"], row.get("result")), "combine: %s: %s" % (row["name"], error))
+        other = [Container.decode(x, row["network"]) for x in row["containers"][::-1]]
+        try:
+            result, error = combine(other).encode(), ""
+        except ContainerError as e:
+            result, error = None, str(e)
+        c.that((error, result) == (row["error"], row.get("result")), "combine in reverse order: " + row["name"])
     return c.done("check")
 
 
