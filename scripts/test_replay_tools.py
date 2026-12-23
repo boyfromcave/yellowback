@@ -237,7 +237,7 @@ class FormTest(unittest.TestCase):
     def test_fixed_outputs_near_misses(self):
         for script in (H('20' + HASH + '51c2'), H('20' + HASH + '52c2'), H('20' + HASH + '54c2'),   # other schemes
                        H('20' + HASH + '00c2'), H('20' + HASH + '53c1'), H('20' + HASH + '53c4'),
-                       H('20' + HASH + '53'), P2PKH, P2SH, b'', b'\xc2', b'\x53',
+                       H('20' + HASH + '53'), P2PKH, P2SH, b'', b'\x53',
                        H('21' + HASH + '53c2'),                     # the push swallows the 3
                        H('23') + MULTISIG, H('23') + BONSAI,        # data, not opcodes
                        H('6a23') + MULTISIG):
@@ -251,6 +251,13 @@ class FormTest(unittest.TestCase):
         for script in (H('20' + HASH + '51c3'), H('20' + HASH + '53c3'), MULTISIG + b'\x51', b'\xc3', H('0063c36851')):
             self.check(script, 'script-c3')
         self.check(b'\x53\xc2\xc3', 'script-scheme3', 'script-c3')
+
+    def test_a_scheme_that_only_running_the_script_gives(self):
+        for script in ('c2', '20' + HASH + '5361c2', '20' + HASH + '515293c2', '20' + HASH + '78c2',
+                       '5320' + HASH + '7cc2', '6320' + HASH + '536720' + HASH + '5268c2', '20' + HASH + '5261c2'):
+            self.check(H(script), 'script-not-judged')
+        self.check(H('20' + HASH + '53c2c2'), 'script-scheme3', 'script-not-judged')
+        self.check(push(b'\xc2') + H('20' + HASH + '52c2'))            # data, and a scheme that is plain
 
     def test_cut_push_and_op_return(self):
         self.check(H('4c'))
@@ -316,7 +323,8 @@ class SpendTest(unittest.TestCase):
             self.check(b'', H('20' + HASH + scheme + 'c2'), 'spend-empty')
         self.check(b'', BONSAI, 'spend-of-form', 'spend-empty')
         self.check(b'\0', H('20' + HASH + '52c2'))                            # OP_0 is not empty
-        for other in (H('20' + HASH + '54c2'), H('20' + HASH + '0102c2'), P2SH, P2PKH, b'\x51',
+        self.check(b'', P2SH, 'spend-not-judged')
+        for other in (H('20' + HASH + '54c2'), H('20' + HASH + '0102c2'), P2PKH, b'\x51',
                       H(VAULT % ('52', '52')), H(INTENT % '52'), H(CHANNEL % ('52', '52'))):
             self.check(b'', other)
 
@@ -334,13 +342,42 @@ class SpendTest(unittest.TestCase):
         self.check(push(DER + b'\x11') + push(b'\x02' * 33), P2PKH, 'spend-0x11')
         self.check(push(DER + b'\x01') + push(b'\x02' * 32 + b'\x11'), P2PKH)
 
+    def test_marker_in_any_order(self):
+        """Consensus takes a scriptSig that computes; each of these leaves the same stack for OP_CHECKPQSIG."""
+        key = b'\x52' + push(b'\x02' * 520) + push(b'\x02' * 377) + b'\x52'
+        coin = H('20' + HASH + '52c2')
+        a, b, plain = push(b'\x07' * 520), push(b'\x07' * 146 + b'\x11'), push(b'\x07' * 146 + b'\x01')
+        self.check(a + b + key, coin, 'spend-0x11')
+        for script_sig in (b + b'\x6b' + a + b'\x6c' + key,               # TOALTSTACK, FROMALTSTACK
+                           b + a + b'\x7c' + key,                         # SWAP
+                           a + push(b'z') + b'\x75' + b + key,            # DROP
+                           a + b'\x61' + b + key):                        # NOP
+            self.check(script_sig, coin, 'spend-not-judged', 'spend-0x11')
+        self.check(plain + a + b'\x7c' + key, coin, 'spend-not-judged')
+        self.check(b'\x61', coin, 'spend-not-judged')
+        # The last chunk below another item that only looks like part of a signature.
+        self.check(b + a + key, coin, 'spend-0x11')
+        # The opcode is in the scriptSig, and the coin has nothing post-quantum.
+        self.check(a + b + key + coin, b'\x51', 'spend-not-judged', 'spend-0x11')
+        self.check(a + plain + key + coin, b'\x51', 'spend-not-judged')
+        # The coin, or the redeem script, pushes the end of the signature itself.
+        self.check(a, b + coin, 'spend-0x11')
+        self.check(a + push(b + coin), P2SH, 'spend-0x11')
+        # Scheme 1: the end of the signature has 57 bytes and may be the first thing pushed.
+        end = push(b'\x07' * 56 + b'\x11')
+        self.check(end + b'\x6b' + a * 15 + b'\x6c\x60' + push(b'\x02' * 32) + b'\x51', H('20' + HASH + '51c2'),
+                   'spend-not-judged', 'spend-0x11')
+        self.check(end, P2PKH)                                              # no post-quantum opcode anywhere
+
     def test_redeem_script(self):
         self.check(b'\x51' + push(H('0063c36851')), P2SH, 'script-c3', 'spend-of-form')
         self.check(push(MULTISIG), P2SH, 'script-c3', 'spend-of-form')
         self.check(push(BONSAI), P2SH, 'script-scheme3', 'spend-of-form')
         self.check(b'\x51' + push(H('0063c36851')), P2PKH)                    # only data for another coin
         self.check(push(b'\x51' + push(MULTISIG)), P2SH)
-        self.check(H('0063c368') + b'\x51', P2SH, 'script-c3')                # the scriptSig itself
+        self.check(H('0063c368') + b'\x51', P2PKH, 'script-c3', 'spend-not-judged')      # the scriptSig itself
+        self.check(H('5161') + push(b'\x51'), P2SH)                           # no post-quantum opcode anywhere
+        self.check(b'\x51', P2SH, 'spend-not-judged')
 
     def test_spend_of_the_new_coins(self):
         self.check(b'\x51', MULTISIG, 'spend-of-form')
@@ -517,6 +554,37 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn('NOT COMPLETE. No height was scanned', out)
 
+    def test_a_deposit_of_a_coin_that_does_not_exist(self):
+        """Consensus skips such a transfer and takes the block: a finding, and the scan goes on."""
+        self.plain(3)
+        real = make_tx([(self.chain.add()[0], 0, push(DER + b'\x01'))], [P2PKH])
+        self.chain.add(real)
+        for prevout in ((b'\x99' * 32, 0, b'\xc3'), (real[1], 7, b'')):
+            self.chain.add(make_tx([], [], group=0x59474E47, field=bundle([(-3, [prevout], [])])), trailing=b'p')
+        self.chain.add(outs=[BONSAI])
+        result = os.path.join(self.dir.name, 'result')
+        code, out = self.run_scan('--from', 1, '--json', result)
+        self.assertEqual(code, 1, out)
+        with open(result) as f:
+            self.assertEqual([(x['height'], x['kind']) for x in json.load(f)['findings']],
+                             [(5, 'coin-unknown'), (5, 'script-c3'), (6, 'coin-unknown'), (7, 'out-bonsai')])
+        # A node that fails in another way, or an ordinary input, still stops the scan.
+        self.chain.fail = {('getrawtransaction', '99' * 32, 0): 'use -txindex'}
+        self.assertEqual(self.run_scan('--from', 1)[0], 2)
+        self.chain.fail = {}
+        self.chain.add(make_tx([(b'\x99' * 32, 0, b'\x51')], [P2PKH]))
+        self.assertEqual(self.run_scan('--from', 1)[0], 2)
+
+    def test_the_result_names_what_no_scan_sees(self):
+        self.plain(3)
+        code, out = self.run_scan('--from', 1)
+        self.assertEqual(code, 0)
+        self.assertIn('P2SH coin that is not spent yet', out)
+        self.chain.add(outs=[BONSAI, P2SH])
+        code, out = self.run_scan('--from', 1)
+        self.assertEqual(code, 1)
+        self.assertIn('P2SH coin that is not spent yet', out)
+
     def test_state_is_tied_to_the_chain(self):
         self.plain(6)
         state = os.path.join(self.dir.name, 'state')
@@ -591,7 +659,8 @@ class Node:
                                           'pq_by_scheme': [dict(pool, pqscheme=1)],
                                           'vault_by_module': [dict(pool, tag='59454400', module='YED')]}}
         self.sets = {'txouts': 9, 'total_amount': '1.5', 'hash_serialized': 'ab'}
-        self.state, self.yed, self.coins = 'cd', 'ef', {}
+        self.state, self.yed = 'cd', 'ef'
+        self.coins = {'a2': [{'address': 'a2', 'txid': '02', 'outputIndex': 0, 'script': '51', 'satoshis': 1, 'height': 2}]}
         self.yugen = {'active': True, 'activation_height': 3, 'tip_height': HEIGHT, 'tree_size': 1, 'root': 'aa',
                       'pool_balance_zat': 0}
         self.gone = {'gettxoutsetinfo'} if line == 'kogany' else {'yugen_getinfo'} if line == 'ycash-dd' else set()
@@ -671,6 +740,24 @@ class CompareTest(unittest.TestCase):
         early = Node()
         del early.yugen['root']
         self.assertEqual(self.judge(early, early)[1], 'NOT COMPARED')
+
+    def test_addresses_without_coins_show_nothing(self):
+        a, b = Node(), Node()
+        a.coins, b.coins = {}, {}
+        rows, result = rc.compare(self.shot(a), self.shot(b))
+        self.assertIn(('address coins', 'NOT COMPARED', 'none of the 2 addresses has a coin on either node: '
+                       'the list shows nothing'), rows)
+        self.assertEqual(result, 'NOT COMPARED')
+        self.assertEqual(self.judge(a, Node())[1], 'DIFFERENT')
+        rows, _ = rc.compare(self.shot(Node()), self.shot(Node()))
+        self.assertIn(('address coins', 'equal', '1 coins at 1 of 2 addresses'), rows)
+
+    def test_the_whole_report_of_the_digest_tool_is_kept(self):
+        said = ['file version: DIFFERENT'] + ['family %d: equal' % i for i in range(20)] + ['', 'result: equal']
+        done = subprocess.CompletedProcess([], 0, '\n'.join(said), 'a warning')
+        with mock.patch.object(rc.subprocess, 'run', return_value=done):
+            state, text = rc.compare_digests('tool', 'a', 'b')
+        self.assertEqual((state, text.split(' / ')), ('equal', [line for line in said if line] + ['a warning']))
 
     def test_yed_may_be_absent_only_when_said(self):
         a, b = Node(), Node()

@@ -8,27 +8,22 @@
                                     --height HEIGHT --addresses FILE --out FILE [--state-digest FILE]
   scripts/replay_compare.py compare A.json B.json [--digest-tool BIN] [--yed-not-served] [--table FILE]
 
-Two steps, so that the two nodes need not run at the same time, and so that anyone can repeat the
-comparison on the recorded files.
+`collect` only reads. The node's tip must be exactly HEIGHT. For a ycashd: replay with
+-stopatheight=HEIGHT, then restart with -connect=0 and without -stopatheight. It needs
+-insightexplorer=1 with -txindex=1 for the addresses, and -yellowback=1 for the YED state. The address
+file has 200 addresses, one on each line, the same for every node. For a koganyd, --state-digest is
+the report of kogany's state_digest tool (ZS-10a) on the stopped node's directory.
 
-`collect` only reads from the node. The node's tip must be exactly HEIGHT, before and after. For a
-ycashd: replay with -stopatheight=HEIGHT, then start it again on the same directory with -connect=0
-and without -stopatheight. It needs -insightexplorer=1 with -txindex=1 for the addresses, and
--yellowback=1 where the YED state is wanted. The address file has one address on each line, 200 of
-them, the same file for every node. For a koganyd, --state-digest is the report of kogany's
-state_digest tool (ZS-10a) on the directory of the stopped node.
+`compare` prints one row for each value of T.1.5. A is the baseline (beta6), B is beta7; for a koganyd
+and a ycash6 the order does not matter.
 
-`compare` prints one row for each value of T.1.5. A is the baseline (beta6), B is beta7; for the
-pair of a koganyd and a ycash6 the order does not matter.
-
-  equal          both nodes gave the value, at the same height and block hash, and it is the same
+  equal          both nodes gave the same value for the same block
   DIFFERENT      both gave it and it is not the same
-  NOT COMPARED   at least one of them did not give it; the row says why
+  NOT COMPARED   a side did not give it, or it shows nothing (no address has a coin); the row says why
   none           T.1.5 has no such value for this pair; the row says why
 
-The result is EQUAL only if every row is "equal" or "none". An empty state digest or a missing
-address index is therefore never EQUAL. Where neither node serves yed_getstatehash, the row is NOT
-COMPARED, unless --yed-not-served says that this is expected (before the YED module starts).
+EQUAL needs every row "equal" or "none". Where neither node serves yed_getstatehash, --yed-not-served
+says that this is expected (before the YED module starts).
 
 `compare` exits with 0: EQUAL. 1: DIFFERENT. 2: NOT COMPARED, REFUSED or an error. Python 3.11 or
 later, standard library only.
@@ -223,7 +218,8 @@ def compare_digests(tool, a, b):
             with open(path, 'w') as f:
                 f.write(text)
         done = subprocess.run([tool] + paths, capture_output=True, text=True)
-    said = ' / '.join(line for line in (done.stdout + done.stderr).strip().splitlines()[-4:])
+    # Every line: it also names differing node files, which its exit code does not count.
+    said = ' / '.join(line for line in done.stdout.splitlines() + done.stderr.splitlines() if line.strip())
     return {0: EQUAL, 1: DIFFERENT}.get(done.returncode, MISSING), said
 
 
@@ -286,8 +282,14 @@ def compare(a, b, digest_tool=None, yed_not_served=False):
     row('Yugen state', same(lambda x: ', '.join('%s %s' % i for i in x.items())))
     if a['line'] == 'ycash-dd' and not_served('Yugen state'):
         drop('Yugen state', 'ycash-dd has no Yugen')
-    row('address coins', lambda x, y: (EQUAL, '%d addresses, %d coins' % (a['address_count'], len(x))) if x == y
-        else (DIFFERENT, first_difference(x, y)))
+
+    def coins(x, y):
+        if x != y:
+            return DIFFERENT, first_difference(x, y)
+        if not x:
+            return MISSING, 'none of the %d addresses has a coin on either node: the list shows nothing' % a['address_count']
+        return EQUAL, '%d coins at %d of %d addresses' % (len(x), len({c[0] for c in x}), a['address_count'])
+    row('address coins', coins)
     if a['hash'] != b['hash']:             # then no other row is about the same chain
         rows = [r if r[0] == 'block hashes' or r[1] == NONE else (r[0], MISSING, 'the tips are different blocks')
                 for r in rows]

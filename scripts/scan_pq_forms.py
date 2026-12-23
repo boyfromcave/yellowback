@@ -7,16 +7,11 @@
   scripts/scan_pq_forms.py --network NAME --rpc HOST:PORT --auth FILE --from HEIGHT [--to HEIGHT]
                            [--tx-rpc HOST:PORT --tx-auth FILE] [--state FILE] [--pause SECONDS] [--json FILE]
 
-The script only reads. It asks one question at a time and uses getblockchaininfo, getnetworkinfo,
-getblockhash, getblock (verbosity 0) and getrawtransaction (verbosity 0). FILE for --auth is the
-node's cookie, or a file with "user:password".
+Read-only. FILE for --auth is the node's cookie, or a file with "user:password". Blocks and
+transactions are fetched as raw bytes and parsed here; hashes, links, Merkle roots and the ids of
+looked-up transactions are checked. Proof of work is not.
 
-Every block is fetched as raw bytes and read here; no text the node makes for people is used. For
-each block the script checks the height against the block hash, the hash of the header, the link to
-the block before, and the Merkle root over the transaction ids it computed. A spent output is
-fetched by its transaction, whose id is checked too. Whatever does not fit stops the scan.
-
-What it lists, with height, transaction, place and reason:
+Findings:
 
   out-bonsai          an output 20 <32> 53 c2 (scheme 3)
   out-multisig        an output 20 <32> 52 c3
@@ -28,19 +23,21 @@ What it lists, with height, transaction, place and reason:
   spend-0x11          a signature that ends in 0x11
   spend-of-form       a spend of a coin whose script, or redeem script, is one of the forms above
 
-Transactions inside a Yugen bundle are read as well: their outputs, inputs and scriptSigs are not
-in the outer transaction. The chain may have skipped such a transfer; the finding says so.
+Findings that a person must judge:
 
-The spent output of every input is looked up, so a node with a transaction index is needed: ycashd
-with -txindex=1, or koganyd, which always has one. --tx-rpc names a second node of the same network
-for this, when the node of --rpc has none.
+  script-not-judged   OP_CHECKPQSIG without a scheme pushed directly before it
+  spend-not-judged    a spend with post-quantum opcodes whose scriptSig is not push-only
+  coin-unknown        a deposit in a Yugen bundle of a coin the node does not know (consensus skips it)
 
---state makes the scan resumable. The file holds the range that is done and the findings. A block
-counts as scanned only after all its lookups succeeded.
+Not visible: the conditions of a P2SH coin that is not spent yet. The result says so.
 
-Exit 0: the whole range was scanned and nothing was found. 1: the whole range was scanned and there
-are findings. 2: REFUSED or an error, 3: interrupted; the range is then NOT complete. Python 3.11 or
-later, standard library only.
+Transfers inside a Yugen bundle are read too; the chain may have skipped them.
+
+Every spent output is looked up, which needs a transaction index: ycashd with -txindex=1, or koganyd.
+--tx-rpc names a second node of the same network for this. --state makes the scan resumable.
+
+Exit 0: whole range scanned, nothing found. 1: whole range scanned, findings. 2: REFUSED or an error,
+3: interrupted; the range is then NOT complete. Python 3.11 or later, standard library only.
 """
 
 import argparse
@@ -54,13 +51,15 @@ import sys
 import time
 
 # Raise it whenever a form is added or its test changes: an older state file is then refused.
-FORMS_VERSION = 1
+FORMS_VERSION = 2
 
 OP_PUSHDATA1, OP_PUSHDATA2, OP_PUSHDATA4 = 0x4c, 0x4d, 0x4e
 OP_CHECKPQSIG, OP_CHECKPQMULTISIG = 0xc2, 0xc3
 SHARED_MARKER = 0x11
 # The size of the last chunk of a signature with its hash type: 7,857, 667 and 7,813 bytes in 520s.
 LAST_SIG_CHUNKS = {57: 1, 147: 2, 13: 3}
+
+LIMITS = 'Not visible, so not covered: the conditions of a P2SH coin that is not spent yet.'
 
 OVERWINTER_GROUP, SAPLING_GROUP, YUGEN_GROUP = 0x03C48270, 0x892F2085, 0x59474E47
 
@@ -71,6 +70,10 @@ class ScanError(Exception):
 
 class Refused(ScanError):
     pass
+
+
+class UnknownCoin(Refused):
+    """The node has an index and does not know this coin."""
 
 
 class RpcError(ScanError):
@@ -218,7 +221,7 @@ def read_bundle(field):
     r.take(1)
     r.take(129 * r.uint(1))
     for _ in range(r.uint(2)):
-        r.var()
+        r.take(r.uint(1))
 
     def node(depth):
         tag, k = r.uint(1), r.uint(1)
@@ -321,6 +324,10 @@ def number(op, data):
     return n
 
 
+def is_push(op):
+    return op <= 0x60 and op != 0x50
+
+
 def is_fixed(script, opcode, schemes):
     return len(script) == 35 and script[0] == 0x20 and script[33] - 0x50 in schemes and script[34] == opcode
 
@@ -345,7 +352,7 @@ SKELETONS = (('vault', VAULT, (23, 35)), ('intent', INTENT, (28,)))
 
 def matches(ops, skeleton):
     return len(ops) == len(skeleton) and all(
-        (op <= 0x60 and op != 0x50) if want is F else op == want for (op, _), want in zip(ops, skeleton))
+        is_push(op) if want is F else op == want for (op, _), want in zip(ops, skeleton))
 
 
 def forms(script, output=True):
@@ -369,6 +376,10 @@ def forms(script, output=True):
                 break
         else:
             found.append(('script-scheme3', 'OP_CHECKPQSIG after a 3, as operation %d%s' % (after_three[0], note)))
+    computed = [i for i, (op, _) in enumerate(ops) if op == OP_CHECKPQSIG and not (i and is_push(ops[i - 1][0]))]
+    if computed:
+        found.append(('script-not-judged', 'OP_CHECKPQSIG as operation %d without a scheme pushed directly before it%s'
+                      % (computed[0], note)))
     multi = [i for i, (op, _) in enumerate(ops) if op == OP_CHECKPQMULTISIG]
     if multi:
         found.append(('script-c3', 'opcode 0xc3 as operation %d, %s%s' % (
@@ -417,17 +428,25 @@ def spend_forms(script_sig, spent):
         found.append(('spend-of-form', 'spends a coin of the form %s' % ', '.join(sorted({k for k, _ in of}))))
     if not script_sig and is_pq_coin(spent):
         found.append(('spend-empty', 'an empty scriptSig on a post-quantum coin of scheme %d' % (spent[33] - 0x50)))
-    codes = [c for c in (spent, redeem) if c]
-    post_quantum = any(op in (OP_CHECKPQSIG, OP_CHECKPQMULTISIG) for c in codes for op, _ in operations(c)[0])
-    signatures = pushes[:-1] if redeem is not None else pushes
-    for i, data in enumerate(signatures):
-        if data[-1:] != bytes([SHARED_MARKER]):
-            continue
-        if post_quantum and len(data) in LAST_SIG_CHUNKS and i and len(signatures[i - 1]) == 520:
-            found.append(('spend-0x11', 'push %d ends a scheme %d signature with 0x11; the coin is %s' % (
-                i, LAST_SIG_CHUNKS[len(data)], 'a post-quantum coin' if is_pq_coin(spent) else 'of another type')))
-        elif 9 <= len(data) <= 73 and data[0] == 0x30 and data[1] == len(data) - 3:
-            found.append(('spend-0x11', 'push %d is an ECDSA signature with hash type 0x11 (no new meaning)' % i))
+    # Complete in any order: the last chunk of a signature has 57, 147 or 13 bytes, and no opcode makes an item
+    # of that length (hashes have 20 or 32 bytes, numbers at most 5), so one of these scripts pushes it.
+    codes = [('scriptSig', ops), ('coin', operations(spent)[0])] + (
+        [('redeem script', operations(redeem)[0])] if redeem is not None else [])
+    post_quantum = any(op in (OP_CHECKPQSIG, OP_CHECKPQMULTISIG) for _, code in codes for op, _ in code)
+    if post_quantum and not (whole and all(op <= 0x60 for op, _ in ops)):
+        found.append(('spend-not-judged', 'the scriptSig of a spend with post-quantum opcodes does more than push data'))
+    if is_p2sh(spent) and redeem is None:
+        found.append(('spend-not-judged', 'the redeem script of this P2SH spend cannot be read from the scriptSig'))
+    for where, code in codes:
+        for i, (_, data) in enumerate(code):
+            if data is None or data[-1:] != bytes([SHARED_MARKER]):
+                continue
+            if post_quantum and len(data) in LAST_SIG_CHUNKS:
+                found.append(('spend-0x11', 'operation %d of the %s pushes the end of a scheme %d signature with 0x11; '
+                              'the coin is %s' % (i, where, LAST_SIG_CHUNKS[len(data)],
+                                                  'a post-quantum coin' if is_pq_coin(spent) else 'of another type')))
+            elif where == 'scriptSig' and 9 <= len(data) <= 73 and data[0] == 0x30 and data[1] == len(data) - 3:
+                found.append(('spend-0x11', 'operation %d is an ECDSA signature with hash type 0x11 (no new meaning)' % i))
     return found
 
 
@@ -437,7 +456,7 @@ class Scan:
     def __init__(self, node, tx_node, cache=200_000):
         self.node, self.tx_node = node, tx_node
         self.coins, self.cache = collections.OrderedDict(), cache
-        
+
     def check_index(self):
         """Refuse a node that cannot look up any transaction of the chain."""
         try:
@@ -457,7 +476,8 @@ class Scan:
         try:
             raw = self.tx_node.call('getrawtransaction', show(txid), 0)
         except RpcError as e:
-            raise Refused('the node at %s cannot find transaction %s, so it has no full transaction index (-txindex=1) '
+            kind = UnknownCoin if e.code == -5 and 'txindex' not in e.text else Refused
+            raise kind('the node at %s cannot find transaction %s, so it has no full transaction index (-txindex=1) '
                           'or another chain: %s' % (self.tx_node.address, show(txid), e.text)) from None
         r = Reader(bytes.fromhex(raw))
         tx = read_tx(r)
@@ -475,8 +495,18 @@ class Scan:
             self.lookup(txid)
         coins = self.coins[txid]
         if n >= len(coins):
-            raise ScanError('an input spends output %d of %s, which has %d' % (n, show(txid), len(coins)))
+            raise UnknownCoin('an input spends output %d of %s, which has %d' % (n, show(txid), len(coins)))
         return coins[n]
+
+    def deposit_forms(self, txid, n, script_sig):
+        """An input inside a bundle. Consensus skips the transfer if the coin does not exist
+        (ycash6 src/yugen/state.cpp, S2), so that must not stop the scan."""
+        try:
+            spent = self.spent(txid, n)
+        except UnknownCoin as e:
+            return [('coin-unknown', 'a deposit of output %d of %s, a coin the node does not know: %s' % (
+                n, show(txid), e))] + [(k, 'the scriptSig: ' + w) for k, w in forms(script_sig, output=False)]
+        return spend_forms(script_sig, spent)
 
     def scan_block(self, height, block):
         """The findings of one block. Any lookup that fails raises, so the block is not counted."""
@@ -507,7 +537,7 @@ class Scan:
             for t, (vin, _) in enumerate(tx.records):
                 for i, (txid, n, script_sig) in enumerate(vin):
                     add(tx, position, 'transfer %d input %d' % (t, i), script_sig,
-                        [(k, w + skipped) for k, w in spend_forms(script_sig, self.spent(txid, n))])
+                        [(k, w + skipped) for k, w in self.deposit_forms(txid, n, script_sig)])
             # Remembered in block order: a transaction can spend one that is earlier in its own block.
             self.remember(tx)
         return found
@@ -635,9 +665,11 @@ def scan_range(args, node, tx_node, out):
         out('FINDINGS: %d (%s)' % (len(state['findings']), ', '.join('%s %d' % k for k in sorted(kinds.items()))))
     else:
         out('Nothing found in this range.')
+    out(LIMITS)
     if args.json:
         with open(args.json, 'w') as f:
-            json.dump(dict(state, to=last, tip=tip['blocks'], tip_hash=tip['bestblockhash'], complete=True), f, indent=1)
+            json.dump(dict(state, to=last, tip=tip['blocks'], tip_hash=tip['bestblockhash'], complete=True,
+                           limits=LIMITS), f, indent=1)
     return 1 if state['findings'] else 0
 
 
