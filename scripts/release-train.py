@@ -22,8 +22,9 @@ Testnet plan §5.4. One file per release, releases/v<version>.yaml, in the flat 
                   contract copies the clients carry)
   testnet:        fast-vault-height, fast-set-id, slow-vault-height, slow-set-id, bundle-height
                   (H_B of the state bundle the release pins); `none` when not set. From 6.25 also
-                  fast-pq-step1-height, fast-pq-step2-height, fast-sapling-wo-height (PQ-D29;
-                  step 1 < step 2 <= W, a height or `none`)
+                  fast-pq-step1-height, fast-pq-step2-height, fast-sapling-nd-height (PQ-D29;
+                  step 1 < step 2 <= W, a height or `none`; up to 6.25.0-beta6 the last
+                  one is named fast-sapling-wo-height)
   <component>:    commit (40 hex), and for ycash6 / ycash-dd also tag (v<version> /
                   vault-params/v<version>). Components: every repository of repos.yaml that a release
                   is qualified with (COMPONENTS below); each must be present.
@@ -94,10 +95,14 @@ SECTIONS = {
     "testnet": ("fast-vault-height", "fast-set-id", "slow-vault-height", "slow-set-id", "bundle-height"),
 }
 # The PQREADY line's fast-testnet heights (6.25 and later; pqready plan PQ-D29, release checklist RC-2): the
-# coinbase rule's step 1 and step 2 and Sapling withdraw-only (W), compiled into both live nodes. Required in
+# coinbase rule's step 1 and step 2 and Sapling no-deposit (W), compiled into both live nodes. Required in
 # the testnet section of a 6.25-or-later train, unknown before it; each a height or `none`, and in order
-# step 1 < step 2 <= W, a later one only with the earlier ones.
-PQREADY_TESTNET = ("fast-pq-step1-height", "fast-pq-step2-height", "fast-sapling-wo-height")
+# step 1 < step 2 <= W, a later one only with the earlier ones. Sapling no-deposit was called withdraw-only up to
+# 6.25.0-beta6: a train up to that version has W under the old key, a later one under the new key, never both
+# (pqready_testnet).
+PQREADY_STEPS = ("fast-pq-step1-height", "fast-pq-step2-height")
+SAPLING_W_KEY, SAPLING_W_KEY_OLD = "fast-sapling-nd-height", "fast-sapling-wo-height"
+SAPLING_W_KEY_OLD_LAST = "6.25.0-beta6"
 # rpcversion -> the extract_spec.py check of that line (scripts/extract_spec.py THE ... LINE).
 SPEC_MODE = {5: "--check-upgrade", 6: "--check-in-term", 7: "--check-quantum", 8: "--check-fees", 9: "--check-prefix", 10: "--check-beta3", 11: "--check-beta4"}
 # Where each spec repository keeps what extract_spec.py reads, and its override variable.
@@ -118,7 +123,7 @@ HAWKEYE_WYEC_PIN = "eth/tools/fetch-wyec.sh"
 
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-VERSION = re.compile(r"^6\.(?P<minor>2[2-9])\.\d+(?:-(?:rc|beta)[1-9]\d*)?$")
+VERSION = re.compile(r"^6\.(?P<minor>2[2-9])\.(?P<patch>\d+)(?:-(?P<stage>rc|beta)(?P<n>[1-9]\d*))?$")
 HEIGHT = re.compile(r"^[1-9]\d{0,8}$")
 # A value not known yet in a skeleton train (see the module doc); never allowed in these fields.
 PLACEHOLDER = "placeholder"
@@ -147,11 +152,23 @@ def pqready_line(train):
     return bool(m) and int(m.group("minor")) >= PQREADY_MINOR
 
 
+def version_order(version):
+    """A release version as a sortable tuple: beta before rc before the final release."""
+    m = VERSION.match(version)
+    return (int(m.group("minor")), int(m.group("patch")), {"beta": 0, "rc": 1, None: 2}[m.group("stage")], int(m.group("n") or 0))
+
+
+def pqready_testnet(version):
+    """The PQREADY line's testnet keys, in their height order, for a train of this version."""
+    old = version_order(version) <= version_order(SAPLING_W_KEY_OLD_LAST)
+    return PQREADY_STEPS + (SAPLING_W_KEY_OLD if old else SAPLING_W_KEY,)
+
+
 def sections(train):
-    """The fixed sections and their keys for this train: the testnet section gains PQREADY_TESTNET from 6.25."""
+    """The fixed sections and their keys for this train: the testnet section gains pqready_testnet() from 6.25."""
     if not pqready_line(train):
         return SECTIONS
-    return dict(SECTIONS, testnet=SECTIONS["testnet"] + PQREADY_TESTNET)
+    return dict(SECTIONS, testnet=SECTIONS["testnet"] + pqready_testnet(train["release"]["version"]))
 
 
 def components(train):
@@ -255,20 +272,21 @@ def validate(train, filename=None):
             problems.append("testnet.%s is not a height or none: %r" % (key, net[key]))
     if pqready_line(train):
         bad = False
-        for key in PQREADY_TESTNET:
+        keys = pqready_testnet(version)
+        for key in keys:
             if net[key] not in ("none", None) and not HEIGHT.match(net[key]):
                 problems.append("testnet.%s is not a height or none: %r" % (key, net[key]))
                 bad = True
         # step 1 < step 2 <= W; a later height only with the earlier ones (a placeholder stands for a height).
         if not bad:
-            for earlier, later in zip(PQREADY_TESTNET, PQREADY_TESTNET[1:]):
+            for earlier, later in zip(keys, keys[1:]):
                 if net[later] != "none" and net[earlier] == "none":
                     problems.append("testnet.%s without testnet.%s" % (later, earlier))
-            s1, s2, w = (net[k] for k in PQREADY_TESTNET)
+            s1, s2, w = (net[k] for k in keys)
             if s1 not in ("none", None) and s2 not in ("none", None) and not int(s1) < int(s2):
                 problems.append("testnet.fast-pq-step1-height %s is not below testnet.fast-pq-step2-height %s" % (s1, s2))
             if s2 not in ("none", None) and w not in ("none", None) and not int(s2) <= int(w):
-                problems.append("testnet.fast-pq-step2-height %s is above testnet.fast-sapling-wo-height %s" % (s2, w))
+                problems.append("testnet.fast-pq-step2-height %s is above testnet.%s %s" % (s2, keys[2], w))
     for key in ("fast-set-id", "slow-set-id"):
         if net[key] not in ("none", None) and not (HEX64.match(net[key]) and set(net[key]) != {"0"}):
             problems.append("testnet.%s is not a 64-hex set id or none: %r" % (key, net[key]))

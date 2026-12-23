@@ -1535,7 +1535,9 @@ the Rust crates), and "Zakura" means `ref/zakura` (`kogany-legacy`, `b44ec121d`;
 crates of `zakura-core/common` it locks, which the common fork `zakura-common-ycash` carries
 (K-2). The plan is `docs/plans/kogany/kogany-yellowback-plan.md`; its K-numbers are its §0 decisions,
 its W-numbers its waves, its §3 W0-d path set the consensus paths the kogany CI audits. A `§`
-reference inside a row below (§3b, §4.2, §9, …) is that plan's section, not this file's.
+reference inside a row below (§3b, §4.2, §9, …) is that plan's section, not this file's. Until the sync, code of a newer
+upstream release is cited as `zakura@<tag>:path:line` (`zakura@v1.10.2:…`; `zakura@v1.11.0:…` for shared authorization)
+and read from that tag inside `ref/zakura` (AGENTS.md rule 1); a citation without a tag is at the pin.
 
 The traps the kogany plan's five surveys found, deduplicated, in rule-4 form, pasted from
 `docs/plans/kogany/kogany-yellowback-plan.md` §10 (W0-a). New traps found while porting are added
@@ -1793,3 +1795,9 @@ force at every height of that chain is unchanged: at a shared height the later s
 minimum peer protocol version of the slot is 270200, as Vault's (`ycash-dd/src/chainparams.cpp:142`), until the step 2
 height is set (PQ-D26). On kogany one upgrade owns a height, so PQREADY at Vault's height has no entry of its own and
 is read through `is_pqready_active` (`kogany/crates/zakura-chain/src/parameters/network_upgrade.rs:571`) and `pqready_activation_height` (`:557`).
+
+**The Sapling rule's name** (beta7; `docs/plans/beta7/sections/maintenance.md` M.1.1). The rule and its height W are unchanged.
+
+| Up to 6.25.0-beta6 | After it | Trap |
+|---|---|---|
+| Sapling withdraw-only: `getblockchaininfo.saplingWithdrawOnly`, `bad-txns-sapling-withdraw-only`, `-saplingwithdrawonlyheight`, `nSaplingWithdrawOnlyHeight`, kogany `sapling_withdraw_only_height`, train key `fast-sapling-wo-height` | Sapling no-deposit: `saplingNoDeposit`, `bad-txns-sapling-no-deposit`, `-saplingnodepositheight` (no alias), `nSaplingNoDepositHeight`, kogany `sapling_no_deposit_height`, train key `fast-sapling-nd-height`. ycash-dd has no such rule | ycash6 stores the height in its block database under a key made from the name: it writes `saplingnodepositheight` and still reads the old `saplingwithdrawonlyheight`, or a node past W would not start. kogany's record (`ycash-pq-coinbase-heights`) goes by position and needs nothing. "Withdraw-only" is reserved for a later, stricter rule |

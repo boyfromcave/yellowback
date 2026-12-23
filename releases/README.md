@@ -61,8 +61,9 @@ is 12 or 13. `check --online` takes each commit on its repository's `upgrade/yug
 **The PQREADY line** (release 6.25 and later, `upgrade/pqready`; `releases/v6.25.0-beta6.yaml`) follows
 the Yugen line's rules with its commits on `upgrade/pqready` (yugen-bundler, which has no `upgrade/pqready`, on its `upgrade/yugen`), and its `testnet:` section carries three
 more keys, required from 6.25 and unknown before: `fast-pq-step1-height`, `fast-pq-step2-height` and
-`fast-sapling-wo-height` (PQ-D29: the coinbase rule's two steps and Sapling withdraw-only W, compiled into
-both live nodes, release checklist RC-2). Each is a height or `none`; step 1 < step 2 <= W, and a later
+`fast-sapling-nd-height` (PQ-D29: the coinbase rule's two steps and Sapling no-deposit W, compiled into
+both live nodes, release checklist RC-2). Sapling no-deposit was called withdraw-only up to 6.25.0-beta6: a train up to
+that version has the last key under its old name, `fast-sapling-wo-height`, and a later train with the old key is refused. Each is a height or `none`; step 1 < step 2 <= W, and a later
 height never appears without the earlier ones. The online check does not compare them with the nodes'
 compiled parameters.
 

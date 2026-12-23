@@ -164,6 +164,10 @@ The file you want is under `ycash-dd/`.
 To re-pin deliberately (rare): `chmod -R u+w ref/<repo>` → checkout → `chmod -R a-w ref/<repo>`,
 and update the pins recorded in this file and in `docs/mapping.md`.
 
+Fetching upstream release tags into `ref/zakura` is allowed until the sync, a checkout is not
+(`git -C ref/zakura fetch --no-tags origin tag v1.10.2 tag v1.11.0`): the pin and the working tree stay as they are, and
+a search must name the tag (`git -C ref/zakura grep <text> v1.10.2`), because a plain `grep` still reads the pin.
+
 ### 2. All work happens in `ycash-dd/`, `yecwallet-dd/` and `lightwalletd-dd/` — and, for the 6.20.0 node line, in `ycash6/` and `librustzcash6/`, and for the third node line in `kogany/` and `zakura-common-ycash/` — on `upgrade/vault`; the branches of record are `feature/yellowback-price-attest` and, on the 6.20.0 line, `feature/yellowback`.
 
 **`upgrade/pqready` is the line being built** (the Yellowback lead architect, 2026-12-12;
@@ -174,7 +178,7 @@ before Vault) carries the two post-quantum signature schemes (`OP_CHECKPQSIG` 0x
 the post-quantum addresses and the two-step rule that moves coinbase outputs to post-quantum addresses (step 1 and
 step 2, heights of their own per network, not upgrades); VAULT keeps the vault primitive, the set opcodes,
 `OP_CHECKSEQUENCEVERIFY`, the wYEC template and the YED module; YUGEN keeps the Yugen pool and gains Sapling
-withdraw-only at a height never below step 2 (`docs/mapping.md` §26). Work arrives on `upgrade/pqready` as pull
+no-deposit (called withdraw-only up to 6.25.0-beta6) at a height never below step 2 (`docs/mapping.md` §26). Work arrives on `upgrade/pqready` as pull
 requests. Since the 6.25.0-beta6 release it IS the GitHub default and `repos.yaml`'s branch in every
 repository that has it (defaults switched 2026-12-20), and `upgrade/yugen` and `upgrade/vault` are kept as records (the Yellowback lead architect approved this
 paragraph on 2026-12-13). The paragraphs below are the history of the earlier lines; where they say what `repos.yaml`
