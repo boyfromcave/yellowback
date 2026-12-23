@@ -29,7 +29,7 @@ commitment and more than one check per script. So the adaptation is one opcode t
 bytes only (3.2), and a P2SH wrapper costs 20 sigops against a limit of 15 (`src/policy/policy.cpp:360-363`). Raising the
 one-check cap would change every script and still need a second rule for a short address.
 
-**Given up:** nested policies, time-locked recovery paths, mixing Falcon with other schemes, `k` above 5 in wallets.
+**Given up:** nested policies, time-locked recovery paths, time-locked multisig payments (4.4), mixing Falcon with other schemes, `k` above 5 in wallets.
 
 ## 3. Contract
 
@@ -45,7 +45,7 @@ Everything in this section is frozen. A change needs a change here first, then o
 | `MAX_STANDARD_PQ_MULTISIG_K` | 5 (wallets and policy; consensus has no separate cap on `k`) |
 | Allowed scheme | `0x02` only |
 | Allowed hashtype | `0x01` (`SIGHASH_ALL`) only |
-| Policy sigops | `20 × k` for a well-formed spend, `20 × 16 = 320` for `0xc3` anywhere else |
+| Policy sigops | `20 × k` for the output of a well-formed spend, `20 × 16 = 320` for `0xc3` anywhere else (3.6) |
 | Script type name in RPC | `pqmultisig` |
 | Script flag | None new. Needs `SCRIPT_VERIFY_PQ` (bit 13) and `SCRIPT_VERIFY_PQ_FALCON` (bit 12) |
 
@@ -58,7 +58,7 @@ policyHash = SHA256("YcashPQMultisig1" ‖ 0x02 ‖ policy)
 output     = 20 <policyHash:32> 52 c3                              35 bytes
 ```
 
-- `1 <= k <= n <= 16`. Key hashes are in **strictly ascending** order, compared as unsigned bytes. So a key set has
+- `1 <= k <= n <= 16`. Wallets create and import only `n >= 2` and `k <= 5` (4.3); every reader and consensus accept all of it. Key hashes are in **strictly ascending** order, compared as unsigned bytes. So a key set has
   exactly one address, whatever order people supply the keys in, and duplicate keys are impossible.
 - `k` and `n` are inside the hash, so nobody can change them later.
 - `n` stops at 16 because the policy must fit one 520-byte element: `(520 - 2) / 32 = 16.19`.
@@ -184,8 +184,11 @@ not rescue `k = 6` for relay: the keys and signatures alone are `6 × 1,564 = 9,
 - **Dust:** the output shows a hash, not `k` and `n`. So price every one as the largest standard spend, 5-of-16:
   `3 × fee(44 + 8,435)`, which is **2,541 zat** at 100 zat/kB (computed). A smaller guess would let people create
   coins that cost more to spend than they hold. Given up: a 1-of-2 user cannot receive 600 zat.
-- **Sigops:** `GetPQSigOpCount(tx, view)` counts `20k` for a `TX_PQMULTISIG` input whose policy parses, else 320.
-  `GetPQSigOpCount(script)` counts 320 per `0xc3` opcode. The per-transaction limit stays 4,000.
+- **Sigops** (policy only; `src/policy/policy.cpp:439` and `:451`). `GetPQSigOpCount(script)` gains 320 for each `0xc3` opcode, executed
+  or not, beside today's 20 for each `0xc2`. `GetPQSigOpCount(tx, view)` adds, for each input, the count of the scriptSig, of the spent
+  output and, for P2SH, of the redeem script. One change there: if the spent output is `TX_PQMULTISIG`, the scriptSig has only
+  pushes and its last push is a well-formed policy, then `20k` **replaces** the flat 320 of the output. It is not added to it, or a
+  2-of-3 input would count 360 and only 11 would fit. The scriptSig's own count stays. The per-transaction limit stays 4,000.
 
 ### 3.7 Address
 
@@ -236,12 +239,19 @@ repository, written by `scripts/pq_multisig.py vectors --write` and proved by `s
 | Key | Rows |
 |---|---|
 | `constants` | The values of 3.1, the container bound of 4.4 and the three address versions |
+| `derivations` | Co-signer keys of 4.1: `ikm` (the wallet seed), `scheme`, `index`, `seed` (48 bytes), the `addresses` of the key. The two seeds are those of `pq_wallet_vectors.json` |
 | `keys` | 16 test keys: `seed` (48 bytes), `pk`, `hash` (the key hash), the `sqf`/`tqf`/`rqf` `addresses` |
-| `policies` | `name`, `k`, `n`, `keyhashes` in the order supplied (**not sorted**), `policy`, `policyhash`, `script`, `addresses`, `scriptsig_size`, `standard` (relay accepts such a spend), `create_error` (`pqmultisig_create`, empty if none) and, where a wallet may create it, the main-network `record` of 4.2 |
+| `policies` | `name`, `k`, `n`, `keyhashes` in the order supplied (**not sorted**), `policy`, `policyhash`, `script`, `addresses`, `scriptsig_size`, `sigops`, `standard` (relay accepts such a spend), `create_error` (`pqmultisig_create`, empty if none) and, where a wallet may create it, the main-network `record` of 4.2 |
 | `invalid_policies` | `reason`, `policy`, `error`: always `PQ_MULTISIG_POLICY`. The 546-byte one cannot be pushed: test it with the parser only |
 | `invalid_addresses` | `network`, `reason`, `address`: refused on that network. Reasons: `yed-form` (`ybk`, `ytk`, `yrk`), `truncated`, `extended`, `bad-checksum`, `unknown-version`, `other-network` |
+| `creates` | `name`, `network`, `k`, `entries` (what `pqmultisig_create` gets), `error`, and the `address` where there is none |
+| `records` | `name`, `network` (of the wallet), `record`, `error` of `pqmultisig_import` |
+| `sigops` | `name`, `scriptSig`, `scriptPubKey`, `sigops`: one input by the rule of 3.6 |
+| `dust` | `rate` in zatoshi per 1,000 bytes, `zatoshi`: the dust limit of every multisig output |
 | `containers` | `name`, `network` (of the reader), `container`, `error` (the RPC error of `pqmultisig_decode`, empty if it is read). A container that is read also has `decode`, `combine_error` (combining it alone) and `finalize_error`; a complete one has `hex` and `txid` of the final transaction |
-| `combines` | `name`, `network`, `containers` in the order given, `error`, and `result` where there is one. The reverse order gives the same |
+| `large_containers` | Recipes, because the bytes are too long for a file: `network`, `branchid`, `policy`, `expiryheight`, `inputs` (`count`; input `i` spends output `i` of the transaction `hash`; each has `amount`), `outputs` (`count`, `amount`, `script`), no signer. Build it, compare `size` and `sha256` (of the binary form), and read it: `error` as above. Two have sums that wrap in 64 bits, two are at the size bound |
+| `combines` | `name`, `network`, `containers` in the order given, `error`, `result` where there is one, and for an invalid record the `signer` that is named. The reverse order gives the same error and the same result, but can name another signer |
+| `signs` | `pqmultisig_sign`: `name`, `network`, `container`, `wallet` (the addresses of its keys, from `keys`), `error`, `added`, `have` and the `signers` afterwards. Signatures are random, so the bytes are not in the file |
 
 In `decode`, amounts are zatoshi and `outputs` has the `script`, so that no reader depends on another's address code.
 `signers` names each key by its `address`, the `key` of the RPC. The RPC of 4.3 shows YEC amounts and addresses. (A field named `key`
@@ -273,6 +283,27 @@ row and must give the same result and error name. Required rows:
 | PQ off | `BAD_OPCODE` |
 | `0xc3` twice; `0xc3` with `0xc2` in one script, in either order | `PQ_COUNT` |
 
+- **Rejected, with two faults.** The earlier step names the error. One row for each pair of neighbouring steps:
+
+| Steps | Rejected spend | Error |
+|---|---|---|
+| 0, 1 | `0xc3` twice, PQ off | `BAD_OPCODE` |
+| 1, 2 | `0xc3` a second time, on an empty stack | `PQ_COUNT` |
+| 2, 3 | Empty scriptSig, scheme 1 | `INVALID_STACK_OPERATION` |
+| 3, 4 | Scheme 1, policy hash of 31 bytes | `PQ_SCHEME` |
+| 4, 5 | Policy hash of 31 bytes, `k = 0` | `PQ_SIZE` |
+| 5, 6 | `k = 0` in a policy that is not the output's | `PQ_MULTISIG_POLICY` |
+| 6, 7 | A changed policy hash, one signer too few | `PQ_MULTISIG_HASH` |
+| 7, 8 | One signer too few, and a short key | `INVALID_STACK_OPERATION` |
+| 8, 9 | A short key, and a wrong hash type | `PQ_CHUNK` |
+| 9, 10 | A wrong hash type, and an unknown key | `SIG_HASHTYPE` |
+| 10 | An unknown key with an invalid signature; an unknown key first, then an invalid signature | `PQ_MULTISIG_KEY` |
+| 10 | An invalid signature first, then an unknown key | `PQ_MULTISIG_SIG` |
+
+**Do the vectors notice a fault?** `scripts/pq_multisig.py mutants` changes one rule of the model at a time and replays the static
+file and the spends. It fails if any change passes unnoticed. Two rules have no error text of their own and are tested by counting work:
+the text bound comes before decoding, and the limit of 16 records comes before any key is hashed. A node or a wallet needs its own test for these.
+
 **What the model covers.** v4 transactions with transparent parts only, and the opcodes these spends need. For anything
 else (shared signatures, scheme 3, vault opcodes, shielded parts) it stops with an exception. It never guesses a verdict.
 
@@ -294,10 +325,40 @@ any other post-quantum coins, with the hint to use another address for payments.
 
 **Two seats, one person.** Nobody can detect that one person entered two addresses. The joining screen says so.
 
-**Co-signer keys have their own index range**, the same in the node and in YEW: index
-`0x80000000 + i`, `i = 0, 1, …`, of today's `DerivePQSeed(seed, 0x02, index)`. Options were the ordinary receive
-range or a range of its own. A key used only inside a policy leaves no trace on the chain before the first spend, so
-the ordinary restore scan would miss it. In its own range, a restore can simply derive the first keys.
+**Co-signer keys have their own derivation.** It is the HKDF of quantum spec A-12 with another label:
+
+```
+seed = HKDF-SHA256(IKM = the wallet seed, salt = "", L = 48,
+                   info = "Ycash PQ multisig key" ‖ 0x02 ‖ index:4 big-endian)          21 + 1 + 4 bytes
+```
+
+The wallet seed is the same as for the other post-quantum keys of that client, and `index` is `i = 0, 1, …`, never `0xffffffff`. A range of
+`DerivePQSeed` indexes was considered and is not free. What each client uses today (at `origin/upgrade/pqready`: ycash6 `7f93321cc`,
+yew `9a09eb5`):
+
+| Keys | Derivation | Where |
+|---|---|---|
+| ycash6, ycash-dd: every post-quantum key of schemes 1 and 2 (receive, vault owner, YED holder) | `"Ycash PQ key"`, scheme, index from 0; only `0xfffffffe` and up are refused | ycash6 `src/pqkey.cpp:71-82`, `src/wallet/wallet.cpp:1097-1124`; ycash-dd `src/pqkey.cpp:71` |
+| YecWallet | none of its own: the node's | |
+| YEW, scheme 1: vault owners | the same label, index from 0 | yew `core/src/pq.rs:453-469`, `core/src/wallet.rs:463` |
+| YEW, scheme 2: receive | the same label, index `i` | yew `core/src/wallet.rs:141-151` |
+| YEW, scheme 2: **change** | the same label, index **`0x80000000 + i`** | the same function |
+| yewd | the same label below `0x80000000`; **from there up an index means an imported key**, not a derivation | yew `yewd/proto/src/lib.rs:101`, `yewd/signer/src/walletio.rs:167-183` |
+| Paper wallet | the same label, scheme and index | ycash-pq-paperwallet `lib/src/wallet.rs:11-12` |
+| Yugen account | BLAKE2b-256, personalisation `Ycash_YugenSeed_` | ycash6 `src/wallet/yugenaccount.cpp:188-189`, yew `yewd/yugen/wallet/src/lib.rs:65-68` |
+| Bonsai (planned) | `"Ycash PQ key"`, scheme `0x03`, 60 bytes | `docs/plans/beta7/sections/bonsai.md` §4.3 |
+
+With the index range, change key `i` of a YEW wallet and its co-signer key `i` would be the same key, and yewd would take the index for an
+imported key. A label of its own cannot meet any of these: HKDF's inputs have different lengths, so they are different messages of the same HMAC
+key. It also leaves the whole index range free. The cost is one more function call with a constant; the HKDF code exists on every client.
+A stored co-signer key is marked by its role, never by its index, and never moves the receive counter. `derivations` in the vector file fixes the bytes.
+
+**Restore from seed.** Let `next` be the number of co-signer keys handed out, 0 after a restore. A key leaves no trace on the chain before the first spend, so:
+- An unlocked wallet always holds the keys `0 … next + 19` and watches their `sqf…` addresses. So a scan finds coins that somebody paid to one.
+- Importing a record searches `0 … next + keysearch - 1` for this wallet's seats.
+- A key found either way counts as handed out: `next` becomes its index plus 1.
+- After a restore, import the records **before** making new co-signer keys. Otherwise `pqmultisig_newkey` starts at 0 and gives out an old key again.
+  That is safe for the coins, but it links the policies.
 
 No proof that a person holds the key is needed for safety: keys are not combined, so a false key can only be a seat
 that never signs. A wallet should still offer a test spend.
@@ -309,13 +370,18 @@ that never signs. A wallet should still offer a test spend.
  "keys":["sqf…","sqf…","sqf…"],"address":"sqk…"}
 ```
 
-The keys are in policy order. A reader rebuilds the address and refuses a record that does not match. The record is
+The keys are in policy order. The record has exactly these fields. A reader checks in this order: the form (fields and their types, `type`, `version`,
+the wallet's own `network`, `scheme`, `n` = the number of `keys`), then `n`, `k` and the keys as `pqmultisig_create` does, with its errors, then it rebuilds the record.
+A wrong form, keys in another order or another address give `pqmultisig-record-mismatch`. The record is
 not secret, but it shows who can sign together.
 
 **What is lost without it.** The address is a hash. Without `k`, `n` and all `n` key hashes, the coins cannot be
 spent, even with all `n` seeds. A seed restores only its own keys, not the other people's. After the first spend, the
 policy can be read from the chain. Before that, a co-signer's copy is the only source. A backup needs both: the seed
 (or wallet file) and the record.
+
+**Warning that wallets and documents must show: losing more than `n - k` keys is final.** Then nobody can move the coins, ever: there is no recovery
+path. In a 2-of-3, one lost key is safe and two are not. In an `n`-of-`n`, the first lost key is final. So replace a lost key at once: move the coins to a new address while `k` keys are left.
 
 ### 4.3 RPCs
 
@@ -330,7 +396,7 @@ yewd serves its users through the YEW core. `spendsize` is the size of a whole i
 | `pqmultisig_import record ( label rescan startheight keysearch )` W | `{address, k, n, mykeys}`. Watches the script and saves the policy |
 | `pqmultisig_list` W | For each policy: `{address, label, k, n, keys, mykeys, balance, unconfirmed, utxocount, record}` |
 | `pqmultisig_newtx "sqk…" [{"address","amount"}] ( {fee, minconf, expirydelta, subtractfee, inputs} )` W | `{container, fee, inputs, change, expiryheight, need, have}` |
-| `pqmultisig_decode container` | `{version, network, branchid, address, k, n, inputs[{txid,vout,amount}], outputs[{address,amount,ismultisigchange}], fee, expiryheight, signers[{key,valid}], have, need, complete, amounts}` |
+| `pqmultisig_decode container` | `{version, network, branchid, address, k, n, inputs[{txid,vout,amount}], outputs[{address,amount,ismultisigchange}], fee, expiryheight, signers[{key,valid}], have, need, complete, amounts}`. `expiryheight` 0 means the transaction **never expires**; screens say so in words |
 | `pqmultisig_sign container` W | `{container, added, have, need, complete}` |
 | `pqmultisig_combine [container, …]` | `{container, have, need, complete}` |
 | `pqmultisig_finalize container ( send )` | `{hex, txid, size, complete, sent}` |
@@ -339,19 +405,30 @@ Rules:
 - Change always returns to the same `sqk…` address, as the last output. `newtx` locks the chosen coins in the wallet.
 - `amounts` is `"checked"` when the node found every input in its own coin set with the same amount and script,
   `"unknown"` when it could not. A mismatch is an error.
-- **`pqmultisig_sign` refuses unless `amounts` is `"checked"`.** ZIP-243 covers only the signed input's own amount.
-  A dishonest creator could show false amounts in two sessions, collect one good signature from each, and burn the
-  difference as a fee. This is the known BIP 143 fee attack. A client without a coin set (YEW) must fetch the coins
-  from its server, and show a warning if it cannot.
-- `sign` verifies each signature it makes before it returns it. It signs every input or none. It adds one signer
-  record for each key of the policy it holds, up to `k` in all.
-- `finalize` uses the `k` valid signers with the lowest positions and runs `VerifyScript` with
+- **`pqmultisig_sign` refuses unless `amounts` is `"checked"`** (`pqmultisig-amounts-unknown`). See "Unchecked amounts" below.
+- `have` counts **valid** records only. `complete` is `have >= k`.
+- **More than `k` people may sign.** `sign` makes a record for each key of the policy that this wallet holds and that has no valid record yet,
+  also when `k` people have signed. An invalid record of such a key is replaced. A valid record is never changed: if there is nothing to
+  do, `added` is 0 and the container comes back unchanged. Without a key of the policy the error is `pqmultisig-no-key`. `sign` leaves the records of
+  others alone, valid or not. It signs every input or none, and verifies each signature before it returns it.
+- `finalize` uses the `k` **valid** records with the lowest key indexes and ignores invalid ones: one bad record must not block a payment that enough
+  people signed. With fewer valid ones the error is `pqmultisig-incomplete`. It runs `VerifyScript` with
   `STANDARD_SCRIPT_VERIFY_FLAGS | GetVaultScriptFlags(tip + 1)`. `send` defaults to false.
-- **Expiry.** The ordinary 40 blocks are too short for people. `expirydelta` defaults to 1,152 blocks (a day at 75
-  seconds). `newtx` keeps the expiry below the next scheduled network upgrade, because signatures bind to a branch
-  ID.
-- `keysearch` (default 100) is how many co-signer keys, from `i = 0`, `import` derives on an unlocked wallet to find
-  this wallet's own seat after a restore from seed. A key found this way is marked used.
+- `combine` refuses an invalid record (4.4).
+- **Expiry.** The ordinary 40 blocks are too short for people. `expirydelta` is from 4 to 34,560 blocks (30 days at 75 seconds) and defaults to
+  1,152 (a day); another value is `pqmultisig-expirydelta-out-of-range`. 4 is `TX_EXPIRING_SOON_THRESHOLD + 1`, the least that relay takes. The expiry
+  height is `tip + 1 + expirydelta`, but at most one below the next scheduled network upgrade, because signatures bind to a branch ID. If the
+  upgrade leaves less than `tip + 1 + 4`, `newtx` refuses with `pqmultisig-branch-changed`. It never makes a transaction without an expiry.
+- **Form.** `newtx` sets nLockTime 0 and every sequence to `0xffffffff`, as every reader demands (4.4). The node's other wallet code sets a lock time (ycash6 `src/wallet/wallet.cpp:7813`): do not reuse that part.
+- **Inputs.** At most `min(100, floor(4000 / 20k))`, the last column of 3.4. `newtx` takes the largest coins first. If these cannot pay the amount and
+  the fee, or if `inputs` names more, the error is `pqmultisig-too-many-inputs`; its text gives the limit and the most that one payment can send. Way out: first
+  pay a part of the coins to the same `sqk…` address, then pay from the result.
+- **Coin locks.** `newtx` locks its coins in this wallet, in memory, so that a second payment does not take them. A lock ends at the first of these:
+  the coin is spent on the chain or in the mempool; the tip reaches `expiryheight`, so that no later block can hold the transaction; the user frees the coin with
+  `lockunspent true`; the node stops. So if a member never signs, the coins are free again after `expirydelta` blocks, a day by default. The other
+  members' wallets lock nothing. Freeing a coin early does not cancel a container: while it is not expired, whoever has `k` signatures can still send it.
+- `keysearch` (default 100, at most 10,000) is how far past `next` `import` searches for this wallet's own seats (4.1). It needs an unlocked wallet; a locked one
+  imports the policy and says that it did not search.
 - Fee: the higher of `PlainPQFeeRate()` × size and the ZIP-317 amount, with the real `k` and `n`.
 - `signrawtransaction` does **not** sign multisig inputs. It leaves them unsigned and reports the script error.
 - A wallet's spendable balance never includes multisig coins. They are watch-only, as `importaddress` coins are.
@@ -365,6 +442,34 @@ Rules:
 - `transparentPools` gains the id `pq_multisig`. Without it, these coins would be counted as `transparent_ecc`, which
   is "everything else" (`src/valuepools.h:42-47`).
 
+**Unchecked amounts.** Each ZIP-243 signature commits to the amount of its own input and to nothing about the amounts of the others (the message is in
+`sighash` of the model; ycash6 `src/script/interpreter.cpp`, `SignatureHash`). So a false amount makes the signature of **that input** worthless. For the whole transaction
+this protects only within one session. A dishonest creator sends the same transaction twice: once with a false amount for input 1, once with a false amount for
+input 2. Both times the fee looks small. The good signature of each session together spend both coins, and the difference is lost as a fee. `scripts/pq_multisig.py
+selftest` builds this case: both sessions show a fee of 0.4 YEC, the valid transaction pays 1 YEC. It is the fee attack known from BIP 143. A warning cannot
+help, because each session looks right on its own. So **no wallet signs unchecked amounts, YEW included**, and there is no switch for it.
+
+A client without a coin set does not have to trust its server for this. It fetches each spent transaction in full, computes its txid, compares that with the outpoint and reads the
+amount and the script from it. The txid commits to both, so a false answer is noticed. Then `amounts` is `"checked"`. If a transaction cannot be fetched, the client refuses to sign and says why.
+(It cannot see in this way that a coin is already spent; then the transaction is only invalid.)
+
+**Order of the errors.** The first that applies is given.
+
+| RPC | Order |
+|---|---|
+| `create` | `n-out-of-range` (2 to 16 keys); `k-out-of-range` (1 to `n`); `k-not-relayable` (`k > 5`); each key in the order given: `key-invalid` or `key-scheme`; `duplicate-key` |
+| `import` | `record-mismatch` for the form; the errors of `create`; `record-mismatch` for order and address |
+| `newtx` | `not-active`; `unknown-policy`; `expirydelta-out-of-range`; `branch-changed`; `too-many-inputs` |
+| `decode` | The reader's (4.4); `amount-mismatch` |
+| `sign` | The reader's; `not-active`; `branch-changed`; `expired`; `amount-mismatch`; `amounts-unknown`; `no-key` |
+| `combine` | The reader's, container by container; `container-mismatch`; `signature-invalid`; `container-malformed` for a union above the size bound |
+| `finalize` | The reader's; `not-active`, only with `send`; `branch-changed`; `expired`; `amount-mismatch`; `incomplete` |
+
+- `key-scheme` is an address of this network for scheme 1 or 3. Everything else that is not an `sqf…` address of this network or a public key is `key-invalid`: another
+  network, a wrong checksum, a YED or multisig address, hex of another length, or hex whose first byte is not `0x09`, the header of a Falcon-512 key.
+- `branch-changed`: the container's branch ID is not the one of the next block. `expired`: the expiry height is not 0 and is below the height of the next block.
+  Only `sign` and `finalize` raise both. `decode` and `combine` never do, so an old file can still be read; `newtx` raises `branch-changed` as said above.
+
 Error texts (`RPC_INVALID_PARAMETER` unless noted):
 `pqmultisig-k-out-of-range`, `pqmultisig-n-out-of-range`, `pqmultisig-k-not-relayable` (k above 5),
 `pqmultisig-duplicate-key`, `pqmultisig-key-scheme` (not FN-DSA-512), `pqmultisig-key-invalid`,
@@ -372,7 +477,8 @@ Error texts (`RPC_INVALID_PARAMETER` unless noted):
 `pqmultisig-container-version`, `pqmultisig-container-network`, `pqmultisig-container-shape`,
 `pqmultisig-container-mismatch` (combine of different transactions), `pqmultisig-branch-changed`,
 `pqmultisig-expired`, `pqmultisig-amount-mismatch`, `pqmultisig-amounts-unknown`, `pqmultisig-no-key`,
-`pqmultisig-signature-invalid`, `pqmultisig-incomplete`, `pqmultisig-not-active`.
+`pqmultisig-signature-invalid`, `pqmultisig-incomplete`, `pqmultisig-not-active`, `pqmultisig-too-many-inputs`,
+`pqmultisig-expirydelta-out-of-range`. A text may go on after `: ` with details; programs compare the part before it.
 
 ### 4.4 Partial-transaction container
 
@@ -386,8 +492,8 @@ Text form: standard base64 with padding, no line breaks. Binary form, integers l
 magic      4   "YPMT"
 version    1   0x01
 network    1   0 main, 1 test (both testnets), 2 regtest
-branchId   4   the branch ID the signatures use
-tx         compactSize ‖ bytes    the v4 transaction, every scriptSig empty
+branchId   4   the branch ID the signatures use: PQREADY, Vault or Yugen
+tx         compactSize ‖ bytes    the v4 transaction, every scriptSig empty, nLockTime 0, every sequence 0xffffffff
 policy     compactSize ‖ bytes    section 3.2; every input spends its output
 amounts    8 × (number of inputs)
 m          1   number of signer records, 0..16
@@ -400,25 +506,44 @@ A reader checks in this order and stops at the first failure. It checks sizes be
 | # | It refuses | Error |
 |---|---|---|
 | 0 | More than 2,796,204 characters, before anything is decoded; then more than **2,097,152 bytes** decoded | `pqmultisig-container-malformed` |
-| 1 | Text that is not canonical base64 (encoding the bytes again must give the same text); a wrong magic | `pqmultisig-container-malformed` |
+| 1 | Text that is not canonical base64 (encoding the bytes again must give the same text); fewer than 5 bytes; a wrong magic | `pqmultisig-container-malformed` |
 | 2 | A version other than 1 | `pqmultisig-container-version` |
-| 3 | A wrong checksum, or fewer bytes than the fixed parts need | `pqmultisig-container-malformed` |
+| 3 | Fewer than **45 bytes**; a wrong checksum | `pqmultisig-container-malformed` |
 | 4 | A network other than the reader's | `pqmultisig-container-network` |
-| 5 | A `tx` length that is not minimal or goes past the end | `pqmultisig-container-malformed` |
-| 6 | **Any fault inside the `tx` bytes**: not a v4 transaction of the Sapling version group; a JoinSplit, Sapling or Yugen part, or a value balance other than 0; a non-empty scriptSig; no input; an output other than P2PKH, P2SH, `TX_PQPKH` or `TX_PQMULTISIG`; an output value out of range; bytes missing or left over | `pqmultisig-container-shape` |
-| 7 | A bad policy; an amount out of range, or a sum of amounts out of range or below the sum of the outputs; more than 16 signer records; signer indexes not strictly ascending or not below `n`; a key that does not match its slot; bytes missing or left over | `pqmultisig-container-malformed` |
+| 5 | A `branchId` other than `0x50515231` (PQREADY), `0x6d5b7a31` (Vault) or `0x59474e30` (Yugen), on every network | `pqmultisig-container-malformed` |
+| 6 | A `tx` length that is not minimal or goes past the end | `pqmultisig-container-malformed` |
+| 7 | **Any fault inside the `tx` bytes**: see the list below | `pqmultisig-container-shape` |
+| 8 | A bad policy; an amount out of range, or a sum of amounts out of range or below the sum of the outputs; more than 16 signer records; signer indexes not strictly ascending or not below `n`; a key that does not match its slot; bytes missing or left over | `pqmultisig-container-malformed` |
 
-"Out of range" is below 0 or above 21,000,000 YEC. `TX_PQPKH` means every scheme of `pq::IsPlainScheme`. A signature is **not**
+45 is the size with every variable part empty: `4 + 1 + 1 + 4`, one byte for each of the two lengths, `m`, and the checksum of 32. A reader of row 3 can then take the
+fields of rows 4 and 5 without another check. (43 would leave out the two length bytes, so such a file is short in any case.)
+
+Row 7 refuses each of these:
+- not a v4 transaction of the Sapling version group; a JoinSplit, Sapling or Yugen part, or a value balance other than 0; bytes missing or left over;
+- no input; a non-empty scriptSig; the same outpoint twice; **a sequence other than `0xffffffff`**;
+- **nLockTime other than 0**; an expiry height of 500,000,000 or more, which no block accepts (`src/consensus/consensus.h:39`);
+- no output; an output other than P2PKH, P2SH, `TX_PQPKH` or `TX_PQMULTISIG`; an output value, or the sum of the outputs, out of range.
+
+**Why no lock time and no sequence.** A co-signer who approves a payment must know when it can happen. Both fields can delay it, and few people would notice or
+understand them on a screen. So a container cannot hold one, and nobody approves a delay unseen. Given up: time-locked multisig payments. They would need a new container
+version that every screen shows. An expiry height is different: it can only end a payment, and it is shown. 0, "never expires", is allowed, because the file is still what
+the signer sees; `newtx` never makes one.
+
+"Out of range" is below 0 or above 21,000,000 YEC. **A sum is checked after every addition**, never only at the end: 8,785 amounts of 21,000,000 YEC wrap a 64-bit
+sum to 17,559,262.90448384 YEC, which looks valid. `TX_PQPKH` means every scheme of `pq::IsPlainScheme`. A signature is **not**
 a reason to refuse: a record is valid if every one of its signatures ends in `0x01` and verifies, and `decode` reports
-`valid` for each. Whether the branch ID is the next block's (`pqmultisig-branch-changed`), whether the transaction has
-expired (`pqmultisig-expired`) and whether the coins exist need a node's state, so the vectors do not cover them. The size
-bound has no row either, because of its size: `scripts/pq_multisig.py check` builds a container at the bound and one byte above.
+`valid` for each. Whether the branch ID is the next block's, whether the transaction has
+expired and whether the coins exist need a node's state, so the vectors do not cover them.
+The file has a row with two faults for each pair of neighbouring rows whose errors differ. Rows 5 and 6 give the same error, so that pair is 5 and 7.
 
-Combining is a union of signer records. All bytes from `magic` to `amounts` must be equal in all of them, which is
-checked first (`pqmultisig-container-mismatch`). An invalid signer record is an error that names its key
-(`pqmultisig-signature-invalid`). If several inputs hold different valid records for
-one key, the record with the smallest bytes is kept (compared as unsigned bytes over the whole record). So the order of
-the inputs never changes the result. A union above the size bound is refused with `pqmultisig-container-malformed`.
+Combining is a union of signer records. In this order:
+1. Every container is read. An empty list is refused with `pqmultisig-container-malformed`. A list of one container is allowed.
+2. All bytes from `magic` to `amounts` must be equal in all of them, otherwise `pqmultisig-container-mismatch`.
+3. An invalid signer record is refused with `pqmultisig-signature-invalid`. The text names the `sqf…` address of its key: of the first container in input order that has one, the
+   one with the lowest key index. The signer signs again, or that file is left out.
+4. If several inputs hold different valid records for one key, the record with the smallest bytes is kept (compared as unsigned bytes over the whole record).
+   So the order of the inputs never changes the result.
+5. A union above the size bound is refused with `pqmultisig-container-malformed`.
 
 **Sizes** (computed, two outputs). A full 2-of-3 with one input is 3,439 bytes. With `k` signers, the largest is 2-of-16 with
 100 inputs: 140,776 bytes, or 187,704 characters of base64. So a file or a paste always works, and one QR code does not.
@@ -433,7 +558,7 @@ the decoded size: 2,796,204 characters can also hold 2,097,153 bytes.
 ### 4.5 Screens
 
 They must show, before signing: every output and amount, the fee, which output is
-change, who has signed, and `amounts` when it is not `"checked"`.
+change, who has signed, when the transaction expires ("never expires" for 0), and `amounts` when it is not `"checked"`. The sign button is off then.
 
 ## 5. In or out for beta7
 
