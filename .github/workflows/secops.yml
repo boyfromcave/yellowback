@@ -5,7 +5,7 @@ name: secops
 #
 #   zizmor        every workflow and dependabot.yml, default persona, online audits with the run token.
 #                 Fails on any finding.
-#   gitleaks      pull_request: the PR's own commits, fails on a new leak. Otherwise (push, nightly,
+#   gitleaks      pull_request: the PR's own commits, fails on a new leak. Otherwise (weekly,
 #                 dispatch): the full history of every fetched ref. Accepted hits: .gitleaksignore.
 #   osv-scanner   every lockfile in the repository (the hash-locked tool requirements under contrib/,
 #                 requirements.txt). Fails on a known vulnerability not accepted in osv-scanner.toml.
@@ -17,11 +17,11 @@ name: secops
 # (release binaries) or pip --require-hashes (PyPI). The nested component clones are gitignored and
 # are never scanned from here: each component repository runs its own copy of these legs.
 on:
-  push:
-    branches: [upgrade/vault, upgrade/pqready]
+  # Compute (2026-12-23): every pull request, and once a week for newly published advisories (the days are
+  # spread over the repositories). No push run: the pull request was scanned.
   pull_request:
   schedule:
-    - cron: '43 3 * * *'
+    - cron: '43 3 * * 6'
   workflow_dispatch:
 
 permissions: {}

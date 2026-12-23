@@ -14,10 +14,10 @@ scanned from here; each component repository scans itself (table below).
 
 | Leg | Workflow / job | Scans | Gate | Accepting a finding |
 |---|---|---|---|---|
-| Semgrep | `semgrep.yml` | semgrep-rules `bash`, `python/lang/security`, `generic/secrets`, `yaml/github-actions`; Trail of Bits `python`, `generic`, `yaml/github-actions`; the workspace rules in `contrib/semgrep/rules/workspace.yaml` | PR: fails on a new `critical` finding (diff-aware). Push/nightly: report, then the bucket PRs | `contrib/semgrep/accepted.json` with a reason ([README](contrib/semgrep/README.md)) |
+| Semgrep | `semgrep.yml` | semgrep-rules `bash`, `python/lang/security`, `generic/secrets`, `yaml/github-actions`; Trail of Bits `python`, `generic`, `yaml/github-actions`; the workspace rules in `contrib/semgrep/rules/workspace.yaml` | PR: fails on a new `critical` finding (diff-aware). Push to `upgrade/pqready`: report, then the bucket PRs | `contrib/semgrep/accepted.json` with a reason ([README](contrib/semgrep/README.md)) |
 | CodeQL | `codeql.yml` | `python`, `actions` (`security-extended`, no build) | new alerts only, through code scanning; pre-existing alerts never fail a PR | dismiss the alert in code scanning with a reason |
 | Workflow security | `secops.yml` / `zizmor` | every workflow and `dependabot.yml`, default persona, online audits | fails on any finding | fix it; an inline `# zizmor: ignore[<audit>]` only with a reason beside it |
-| Secrets | `secops.yml` / `gitleaks` | PR: its own commits. Push, nightly 03:43 UTC, dispatch: the full history | fails on a leak | `.gitleaksignore` fingerprint, only for test vectors or public constants, with a reason comment. A real secret is rotated, never ignored |
+| Secrets | `secops.yml` / `gitleaks` | PR: its own commits. Weekly, dispatch: the full history | fails on a leak | `.gitleaksignore` fingerprint, only for test vectors or public constants, with a reason comment. A real secret is rotated, never ignored |
 | Dependency vulnerabilities | `secops.yml` / `osv-scanner` | every lockfile: `requirements.txt`, `contrib/semgrep/requirements.txt`, `contrib/secops/zizmor-requirements.txt` | fails on a known vulnerability | `osv-scanner.toml` `[[IgnoredVulns]]` with `reason` and `ignoreUntil` at most 90 days out |
 | Dependabot | `.github/dependabot.yml` | `github-actions`, `pip` (`/`, `/contrib/secops`) | security updates only, one grouped PR per ecosystem | — |
 
@@ -67,7 +67,7 @@ operations repository `ycash-ops` (its `check.yml` checks its Terraform, its pin
 its scripts, offline).
 
 Most component repositories also run a fourth workflow, `code-scanning.yml`: on a push that changes
-`contrib/secops/code-scanning-dismissals.json`, nightly and by hand, it dismisses the code-scanning
+`contrib/secops/code-scanning-dismissals.json`, weekly and by hand, it dismisses the code-scanning
 alerts that ledger lists (one reviewed entry per tool, rule and path glob, with a reason) and exports
 the open ones, so a dismissal is recorded in the repository's history rather than only in the web UI.
 In those repositories that ledger, not a hand dismissal, is how a CodeQL or other code-scanning alert

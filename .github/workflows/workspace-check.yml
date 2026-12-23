@@ -36,7 +36,8 @@ name: workspace-check
 # before they merge.
 on:
   push:
-    branches: [ main, harden/yellowback, upgrade/vault, upgrade/pqready, upgrade/quantum-vaults, 'feature/**', 'ci/**' ]
+    # The live line only (2026-12-23, compute); an earlier line runs by hand.
+    branches: [upgrade/pqready]
   pull_request:
   workflow_dispatch:
 

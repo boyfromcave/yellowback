@@ -6,11 +6,16 @@ name: codeql
 # Results go to Security -> Code scanning (category codeql-<language>); pre-existing alerts never fail
 # a PR, only the code-scanning check GitHub derives from new alerts does.
 on:
+  # Compute (2026-12-23): pull requests and merges that change more than text; once a month for new queries.
+  # The push run stays: GitHub compares a pull request with the analysis of its base branch and shows
+  # "Analysis not found" without one, so the live line needs a current analysis.
   push:
-    branches: [upgrade/vault, upgrade/pqready]
+    branches: [upgrade/pqready]
+    paths-ignore: &text ['**/*.md']
   pull_request:
+    paths-ignore: *text
   schedule:
-    - cron: '29 4 * * 1'
+    - cron: '29 4 13 * *'
   workflow_dispatch:
 
 permissions: {}

@@ -461,8 +461,13 @@ on (it tests someone else's code and proves nothing about yours), and never disp
 nightly tier per PR: batch the merges, then run one full tier on the integration branch. The
 scheduled tiers run on `upgrade/pqready` only (the lead architect, 2026-12-20): the nightly daily and
 the weekly fuzz tier on Sundays, started from the default branch's copy of each workflow (ycash6 #242,
-kogany #88; ycash-dd's schedule runs on its default branch itself). `upgrade/yugen` and `upgrade/vault`
-have no scheduled run (a tier there is dispatched by hand), and a tip that already had a green run is skipped.
+kogany #88). `upgrade/yugen` and `upgrade/vault` have no scheduled run (a tier there is dispatched by hand).
+A tip that already had a green run is skipped, and the fuzz tiers run only when the fuzzed code changed in
+the last eight days or on the month's first Sunday. **Compute rules (the lead architect, 2026-12-23):**
+workflows name live branches only; one run per pull request and one after a merge; Semgrep has no schedule,
+the secops and triage workflows run weekly, CodeQL monthly; text alone starts no build; macOS jobs run after
+a merge, by hand and before a release, and on a pull request only for platform code. Never add a schedule,
+a push trigger on topic branches or a bigger matrix.
 
 ```bash
 # Search upstream DigiDollar (read-only)
