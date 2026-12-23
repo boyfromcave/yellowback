@@ -301,7 +301,105 @@ fits under today's 1,650-byte limit. Only SLH needs `MAX_STANDARD_PQ_SCRIPTSIG`.
 
 `Solver` match (exact): `size == 35 && s[0] == 0x20 && (s[33] == OP_1 || s[33] == OP_2) && s[34] == OP_CHECKPQSIG`.
 `vSolutions = { {scheme}, hash32 }`. Any other scheme byte is `TX_NONSTANDARD` (and fails in the interpreter
-anyway).
+anyway). **For scheme `0x03` §2.1a supersedes this paragraph** on the node lines that have Bonsai: there `Solver` returns
+`TX_PQPKH` for the `OP_3` script on every network and at every height, and the interpreter accepts it from the Bonsai height.
+
+### 2.1a Scheme `0x03`, Bonsai (beta7, 2026-12-23)
+
+Adds one value to the scheme registry. No new opcode, script shape, transaction field or branch ID. **It is valid on the fast
+testnet and, by option, on regtest. No other network has a Bonsai height, and this section sets none.** ycash6 and kogany verify it;
+ycash-dd does not have it. Bonsai is ZPQ-B2SB-160 of the crate `zpq-blake2-160`, exactly version 0.4.0 (tag `zpq-blake2-160-v0.4.0`,
+commit `59e93709de8ea62b3c11ec6251fa40c044c924e6`, crate SHA-256 `07ca987b8fa532bd7443a30e8fd5043617cf4ccbb2111ecf0e9137f13d100308`). Key and
+signature lengths do not tell the revisions of that library apart, so another version is a new decision. Upstream calls Bonsai scheme 1; here it is 3.
+
+| Item | Value |
+|---|---|
+| Scheme byte | `0x03`, `pq::SCHEME_BONSAI`; name in RPC and wallets `Bonsai` |
+| Public key, signature | 40 bytes, 7,812 bytes |
+| Output | `20 <keyHash:32> 53 c2`, 35 bytes, type `TX_PQPKH`; `keyHash = SHA256(0x03 ‖ pk)` |
+| scriptSig | `sig_1 … sig_16 OP_16 pk_1 OP_1`: 15 chunks of 520 bytes and one of 13, which ends with the hash type; then the key. 19 pushes, **7,902** bytes; the whole input 7,945 |
+| Message | the 32 bytes any post-quantum input signs: the ZIP-243 digest in memory order (or the shared digest for the leader of a shared-signature group) |
+| Context | the 6 ASCII bytes `YcashT`. Valid means `zpq_blake2_160::verify(pk, digest, b"YcashT", sig)` |
+| Policy signature operations | 20 per input, as the other schemes; 0 consensus sigops |
+
+The steps, their order and their errors are those of `OP_CHECKPQSIG` for the other schemes (§5), one executed check per script included.
+Consensus accepts any signature the library's `verify` accepts. It does **not** ask for the smallest one-time counters
+(`is_canonical`); a signer must.
+
+**When it is valid.** Parameter `pqBonsaiHeight` (kogany `pq_bonsai_height`). `IsPQBonsaiActive(params, h)` = PQREADY is active at `h`
+and `h >= pqBonsaiHeight`. It sets `SCRIPT_VERIFY_PQ_BONSAI = 1 << 14` beside `SCRIPT_VERIFY_PQ`. Without the flag, scheme 3 is
+`SCRIPT_ERR_PQ_SCHEME`, as before this section.
+
+| Network | `pqBonsaiHeight` |
+|---|---|
+| fast testnet | **510,400**, the height of PQREADY there |
+| mainnet, slow testnet, legacy testnet | none |
+| regtest | none, or `-pqbonsaiheight=<h>` |
+| every network on ycash-dd | none, and no option |
+
+A start with a height below PQREADY's, or with the option off regtest, is refused. The height is not recorded in any block database.
+Relay, block templates and wallets use Bonsai only from the common first-use height of the beta7 features (`nPQFeaturesUseHeight`),
+never from the consensus height alone.
+
+**Script type, address and use are three separate things** (ycash6, kogany and the wallets):
+
+| | No Bonsai height on the network | Bonsai height set, before a wallet may use it | From the first use on |
+|---|---|---|---|
+| `Solver` for the `OP_3` script | `TX_PQPKH` | `TX_PQPKH` | `TX_PQPKH` |
+| Address text (§4.1a) | not decoded and not encoded: "invalid address" | decoded and encoded, at every height | the same |
+| Sending to it | refused: invalid address | refused: `pqbonsai-not-active` | yes |
+| The output in relay | nonstandard | nonstandard | standard |
+
+So no wallet can pay an output that nobody can spend. Given up: a message that says why the address is refused. ycash-dd behaves as the
+first column, except that its `Solver` returns `TX_NONSTANDARD`.
+
+**Two predicates.** Which code asks which is consensus.
+
+| Predicate | Schemes | Meaning | Asked by |
+|---|---|---|---|
+| `pq::IsKnownScheme` (`is_known_scheme`) | `{1, 2}`, **unchanged at every height** | may own a vault, make a YED mint, be a price-tag or fee payee, sign a channel | the V and I templates, the YED module, `TX_PQCHANNEL` |
+| `pq::IsPlainScheme` (`is_plain_scheme`) | `{1, 2, 3}`, the same on every line and at every height | may appear in a `TX_PQPKH` | the interpreter, the shared-signature group rule, the coinbase list **with a height**, relay policy, wallets, indexes |
+
+`IsPQCoinbaseScript` takes the height: below the Bonsai height, and on a network without one, an `OP_3` script is not on the
+coinbase list. YED still goes only to scheme 2 (`TOK-PQ`). A deposit inside a Yugen bundle accepts schemes 1 and 2 only
+(`DepositScriptOk`, unchanged).
+
+**Why the height may lie below the tip.** 510,400 reaches back over blocks that nodes without scheme 3 have already judged. For every
+place where consensus asks about a scheme, "allows more" means: a block that was valid stays valid; some blocks that were invalid would
+now be valid, and none of those is in the chain.
+
+| # | Place (ycash6) | Without scheme 3 | With it | Old blocks |
+|---|---|---|---|---|
+| R1 | the interpreter, `OP_CHECKPQSIG` | an executed scheme-3 check is an error | valid with flag 14 | allows more. A check in a branch that is not taken is not looked at, before and after |
+| R2a | coinbase from step 2: every paid output is post-quantum (`ContextualCheckTransaction`) | `OP_3` output refused | accepted | allows more |
+| R2b | coinbase from step 1: no output of an inactive scheme (`IsPQCoinbaseSchemeInactive`) | `OP_3` is an ordinary output, accepted | accepted: 510,400 is below step 1 (527,008), so Bonsai is active wherever the rule applies | same. With a Bonsai height **above** step 1 a list without a height would refuse outputs that were accepted; so the list takes the height |
+| R2c | shielding waived for a post-quantum coinbase coin (`IsCoinbaseShieldingWaived`) | `OP_3` coins not waived between the steps | waived | allows more |
+| R2d | payees of a Yugen bundle (`PayeePolicyRefusal`, `RecordRunCoinbaseRefusal`) | `OP_3` refused from step 2 | accepted | allows more |
+| R3 | vault and intent templates (`src/vault/template.cpp`) | owner scheme 1 or 2 | **unchanged** | same. Widening would turn old outputs into vaults and change `vault_getinfo.statehash` |
+| R4 | price tags and fee payees (`src/yellowback/tag.cpp`) | 1 or 2 | **unchanged** | same. Widening would make an ignored tag count |
+| R5 | YED holders and mint owners (`src/yellowback/script.cpp`, `state.cpp`) | holders 2, owners 1 or 2 | **unchanged** | same |
+| R6 | channels (`MatchPQChannel`) | 1 or 2 | **unchanged** | same |
+| R7 | Yugen bundle deposits (`DepositScriptOk`) | 1 or 2 | **unchanged** | same |
+| R8 | not consensus: standardness, address index, value pools, wallet | 1 or 2 | scheme 3 added | an `OP_3` output made before the update has no index row and was counted as `transparent_ecc`; a node adds what is missing once, at start |
+
+`GetScriptForPQKey` is reachable from consensus through R4 and the residual intent (F-3). It may write scheme 3 only because the payee and
+owner checks before it refuse scheme 3.
+
+**Keys.** The seed has 60 bytes: `HKDF-SHA256(wallet seed, salt empty, info = "Ycash PQ key" ‖ 0x03 ‖ index:4 big-endian, L = 60)`,
+ruling A-12 with a longer output. Bytes 0 to 39 are the library's secret, 40 to 59 its public seed. The **mode** is part of the key:
+`0` regular, at most 2^21 signatures; `1` custody, at most 2^28. One seed gives a different public key in each mode; the default is
+regular. Text form for `z_importpqkey` and wallet exports: `3:<mode>:<index>:<120 hex>`, index `-1` for an imported key.
+Signing: count the signature and write the count to disk; sign twice and compare; check `is_canonical`; only then release the
+signature. A mismatch releases nothing.
+
+**RPC.** `getnewaddress "pqbonsai"`; `"pq"` never means Bonsai. `pqscheme` 3, `pqschemename` `"Bonsai"`. `validateaddress` of an own
+key adds `"pqsignatures": {"used", "limit", "mode", "exact"}`. `getblockchaininfo.pqfeatures.bonsai` is present only where the network
+has a height. Value pools: part of `transparent_pq`, with its own row in `pq_by_scheme` on such a network. Errors:
+`pqbonsai-not-active`, `pqbonsai-signature-limit`, `pqbonsai-signer-fault`.
+
+**Vectors** (master in ycash6 `src/test/data/`, format and generator in `contrib/bonsai-vectors/`): `pq_bonsai_kat.json`, the library's own
+36 cases, and `pq_bonsai_vectors.json` (format `ycash-pq-bonsai-vectors-1`): seeds to addresses, accepted and refused spends with their
+error text, refused addresses. Signing is deterministic: a signer reproduces the signature bytes.
 
 ### 2.2 Integration points
 
@@ -630,6 +728,31 @@ lightwalletd guard (`lightwalletd-dd`, read on `upgrade/vault` @ `f0746e4`):
   (scheme ‖ hash, 66 hex digits: the same length).
 - The t-address regex at `frontend/service.go:67` is untouched.
 - `common/yellowback.go:40` `KnownRPCVersion = 6` is an exact match (`:184-185`) → 7.
+
+### 4.1a Bonsai prefixes (scheme 3, beta7)
+
+Letter `b`, by the method of §4.1: a 3-byte version, 53 characters, the lowest version that fixes the prefix. The decoder maps the
+version to scheme 3.
+
+| Network | Coin | Prefix | **Version** | Hits (lowest taken) | First / last address |
+|---|---|---|---|---|---|
+| main | YEC | `sqb` | **`4D DC 8C`** | 29 | `sqb1DJRi…` / `sqb3A3bw…` |
+| test | YEC | `tqb` | **`4F 64 A1`** | 29 | `tqb1D4Pq…` / `tqb39oa4…` |
+| regtest | YEC | `rqb` | **`4C 54 77`** | 29 | `rqb1DYTb…` / `rqb3AHdp…` |
+| main | YED, reserved | `ybb` | `56 AE 66` | 29 | `ybb1828Y…` / `ybb34mJm…` |
+| test | YED, reserved | `ytb` | `57 21 52` | 29 | `ytb1ktAL…` / `ytb3hdLa…` |
+| regtest | YED, reserved | `yrb` | `57 13 CD` | 29 | `yrb22Sbp…` / `yrb3yBn3…` |
+
+A Bonsai key cannot hold YED (§2.1a), so the three YED forms are reserved: no program produces them and every decoder refuses them.
+The mainnet version is fixed here so that nothing else takes it; no mainnet wallet makes such an address while mainnet has no Bonsai
+height. **On a network without a Bonsai height ycash6, kogany and the wallets neither decode nor encode any of the six**: "invalid
+address", as on ycash-dd. With a height set the three YEC forms decode at every block height; whether one may be paid is another
+question (§2.1a).
+
+`scripts/pq_addr_prefix.py prove` proves these versions together with the twelve of §4.1 and the three multisig versions
+(`sqk` `4D DD 99`, `tqk` `4F 65 AE`, `rqk` `4C 55 84`): each proved, each the lowest of its hits, all 21 pairwise disjoint and disjoint
+from every other family. The shared vector file of §4.1 does not change; Bonsai addresses are in `pq_bonsai_vectors.json`, which marks
+the rows that need a Bonsai height and lists the same addresses as refused on mainnet, the slow testnet and a regtest without the option.
 
 ---
 
