@@ -206,6 +206,8 @@ jobs:
         run: python3 qualify/test_rc_qualify.py -v
       - name: extract_spec.py unit tests (the prefix line, the client-copy skip, the reshaped fence)
         run: python3 scripts/test_extract_spec.py -v
+      - name: kogany sync bench unit tests (beta7 ZS-10a; no node)
+        run: python3 scripts/test_kogany_sync_bench.py -v
       - name: Every release train holds (make release-train-check)
         # Public repositories only, read over HTTPS with no credentials.
         run: python3 scripts/release-train.py check --online
