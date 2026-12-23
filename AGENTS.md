@@ -39,18 +39,20 @@ yellowback-workspace/
 ├── lightwalletd-dd/ WORKING FORK of lightwalletd. branch `feature/yellowback-price-attest`, off `lightwalletd-legacy` (= 187a26765e)
 ├── ycash6/          WORKING FORK of the v6.20.0 node. branch `feature/yellowback`, off `ycash6-legacy` (= 040894344b) — the v6 port, see "Two node lines" below
 ├── librustzcash6/   WORKING FORK of the patched librustzcash. branch `feature/yellowback`, off `librustzcash6-legacy` (= ec525fae82)
-├── kogany/          WORKING FORK of Zakura, THE THIRD NODE LINE. branch `upgrade/vault`, off `kogany-legacy` (= b44ec121d); the overlay was ported on `vaults/kogany-compat` until the W9 gate (retired 2026-11-05), see "The third node line" below
+├── kogany/          WORKING FORK of Zakura, THE THIRD NODE LINE. branch `upgrade/pqready` (= the line being built; off `kogany-legacy` = b44ec121d); the overlay was ported on `vaults/kogany-compat` until the W9 gate (retired 2026-11-05), see "The third node line" below
 ├── zakura-common-ycash/ WORKING FORK of zakura-core/common (the common fork, kogany plan K-2): the zakura-* librustzcash crates and
 │                    zakura-zcash-script behind kogany's `[patch.crates-io]`. branch `upgrade/vault`, off `zakura-common-ycash-legacy`
-│                    (= the W0-b base commit, repos.yaml); kogany work on `upgrade/vault` (`vaults/kogany-compat` retired 2026-11-05)
-│                    (the branches above are the branches of record; the line being built is `upgrade/pqready` — rule 2)
-├── yew/             THE MOBILE WALLET (YEW), its own repo, branch `upgrade/vault` — plan docs/plans/yellowback-wallet-plan.md
-├── yolo/            THE POOL SOFTWARE (yolo in Rust), its own repo, branch `upgrade/vault` — plan docs/plans/role-pool-regtest-plan.md
-├── chain-viz/       THE CHAIN VISUALIZER (chain-viz), its own repo, branch `upgrade/vault` — plan docs/plans/chain-viz-plan.md
-├── x402-ycash/      x402 AGENT PAYMENTS (x402-ycash), its own repo, branch `upgrade/vault` — plan docs/plans/x402-agent-payments-plan.md
+│                    (= the W0-b base commit, repos.yaml); kogany work on `upgrade/pqready` (`vaults/kogany-compat` retired 2026-11-05)
+│                    (the branches of record are `feature/*`; the branch being built and `repos.yaml`'s is `upgrade/pqready` — rule 2)
+├── yew/             THE MOBILE WALLET (YEW), its own repo, branch `upgrade/pqready` — plan docs/plans/yellowback-wallet-plan.md
+├── yolo/            THE POOL SOFTWARE (yolo in Rust), its own repo, branch `upgrade/pqready` — plan docs/plans/role-pool-regtest-plan.md
+├── chain-viz/       THE CHAIN VISUALIZER (chain-viz), its own repo, branch `upgrade/pqready` — plan docs/plans/chain-viz-plan.md
+├── x402-ycash/      x402 AGENT PAYMENTS (x402-ycash), its own repo, branch `upgrade/pqready` — plan docs/plans/x402-agent-payments-plan.md
+├── inzyght/         THE BLOCK EXPLORER FORK (boyfromcave/inzyght), its own repo, branch `upgrade/yugen` — Yugen as a first-class pool; built by ycash-infra, docs/mapping.md §25
+├── ycash-pq-paperwallet/ THE PQ PAPER-WALLET (ycash-pq-paperwallet), its own PUBLIC repo, branch `upgrade/vault` — offline post-quantum paper-wallet generator on the YEW key layer
 ├── yb-calibration/  THE PARAMETER CALIBRATION TOOL (yb-calibration), its own repo, branch `upgrade/vault` — calibrates the constants baked into Yellowback releases
 ├── hawkeye/         THE BRIDGE ATTESTOR (Hawkeye), its own repo, branch `upgrade/vault` — the wYEC bridge's attestor sidecar, plan hawkeye/docs/hawkeye-bridge-plan.md
-├── ycash-infra/     THE LIGHT-WALLET BACKEND (ycash-infra), its own repo, branch `upgrade/vault` — Kubernetes (kind + EKS), plan ycash-infra/docs/plans/ycash-infra-plan.md
+├── ycash-infra/     THE LIGHT-WALLET BACKEND (ycash-infra), its own repo, branch `upgrade/pqready` — Kubernetes (kind + EKS), plan ycash-infra/docs/plans/ycash-infra-plan.md
 ├── ycash-ops/       THE OPERATIONS REPO (ycash-ops), PRIVATE, its own repo, branch `main` (no `upgrade/vault` yet) — the GitHub Actions that deploy the testnets on AWS from ycash-infra's recipes; no account identifiers in it
 ├── kogany-site/     THE KOGANY WEBSITE (kogany-site), its own repo, branch `upgrade/vault` — static site served at kogany.ycash.team (S3 + CloudFront, infrastructure in ycash-ops)
 ├── ycash-team-site/ THE LANDING PAGE (ycash-team-site), its own repo, branch `upgrade/vault` — static site served at ycash.team since 2026-11-15 (S3 + CloudFront, infrastructure in ycash-ops)
@@ -59,10 +61,11 @@ yellowback-workspace/
 │   ├── spec/        yellowback-risk-profile.md (READ FIRST: the collateral model as the upgrade/vault node
 │   │                enforces it, vs DigiDollar), the DigiDollar upstream docs, and the generated v3/harden
 │   │                spec (`make spec`; the upgrade/vault spec is generated into the node trees, now by the prefix line's `make spec-prefix`)
-│   ├── plans/       THE DEVELOPMENT PLANS (current = yellowback-upgrade-plan.md, the vault network upgrade,
-│   │                its Execution status block is authoritative; yellowback-evidence-based-hardening-plan.md
-│   │                = harden/yellowback, the no-upgrade fallback; v3 = yellowback-v3-development-plan.md
-│   │                and v2 = the miner-enforced plan, both delivered, now history; one plan per component)
+│   ├── plans/       THE DEVELOPMENT PLANS (current = pqready/pqready-plan.md, the PQREADY→VAULT→YUGEN
+│   │                upgrade line being built; yellowback-upgrade-plan.md (the vault upgrade) and the Yugen plan
+│   │                are its delivered predecessors, their Execution status blocks still authoritative for those
+│   │                slots; yellowback-evidence-based-hardening-plan.md = harden/yellowback, the no-upgrade
+│   │                fallback; v3/v2 = delivered, now history; one plan per component)
 │   │   ├── ycash6/     the 6.20.0 port's Phase 7 survey and the upstream defect report
 │   │   └── archived/   README only: the retired federation design lives at tag `archive/v1-federation`
 │   ├── audits/      the 2026-10-01 security audit of every component and its remediation checklist
@@ -456,8 +459,10 @@ a PR branch runs through its `pull_request` run, superseded PR runs are cancelle
 changes skip the heavy tiers. Never `workflow_dispatch` a test tier on a branch your change is not
 on (it tests someone else's code and proves nothing about yours), and never dispatch the full or
 nightly tier per PR: batch the merges, then run one full tier on the integration branch. The
-scheduled nightly is `upgrade/yugen`'s; `upgrade/vault` runs weekly, and a tip that already had a
-green run is skipped.
+scheduled tiers run on `upgrade/pqready` only (the lead architect, 2026-12-20): the nightly daily and
+the weekly fuzz tier on Sundays, started from the default branch's copy of each workflow (ycash6 #242,
+kogany #88; ycash-dd's schedule runs on its default branch itself). `upgrade/yugen` and `upgrade/vault`
+have no scheduled run (a tier there is dispatched by hand), and a tip that already had a green run is skipped.
 
 ```bash
 # Search upstream DigiDollar (read-only)
