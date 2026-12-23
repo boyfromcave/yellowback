@@ -1,26 +1,53 @@
 #!/usr/bin/env bash
 # Is ycash6's copy of the Falcon multisig model (contrib/pq-multisig-model/) still this repository's model?
 #
-#   scripts/check-model-copy.sh [REF]        REF: a branch or tag of ycash6 (default upgrade/pqready)
+#   scripts/check-model-copy.sh [BRANCH]
 #
+# Compared with upgrade/pqready of ycash6, or with BRANCH there if it exists and has the copy: a model change and its
+# copy move together on branches of one name, and a branch from before the copy says nothing.
 # Every file in the copy's SHA256SUMS must be scripts/NAME or scripts/data/NAME here, with that hash. Only public
-# files are read, over HTTPS. Without the directory on REF there is nothing to compare: a notice, and success.
+# files are read, over HTTPS.
+# No copy on upgrade/pqready: a notice and success until the branch has had one (ycash6 #250), an error from then on.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-repo="https://github.com/${REPO_YCASH6:-boyfromcave/ycash6}.git"
-ref="${1:-upgrade/pqready}"
+url="${YCASH6_URL:-https://github.com/${REPO_YCASH6:-boyfromcave/ycash6}.git}"
+live=upgrade/pqready
 dir=contrib/pq-multisig-model
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+git init -q "$tmp/ycash6"
+y6() { git -C "$tmp/ycash6" "$@"; }
+y6 remote add origin "$url"
+y6 config remote.origin.promisor true
+y6 config remote.origin.partialclonefilter blob:none
 
-git clone -q --depth 1 --filter=blob:none --no-checkout --branch "$ref" "$repo" "$tmp/ycash6"
-at="ycash6 $ref ($(git -C "$tmp/ycash6" rev-parse --short HEAD))"
-if [ -z "$(git -C "$tmp/ycash6" ls-tree HEAD "$dir")" ]; then
-  echo "::notice::$at has no $dir yet; the model's copy is not compared"
-  exit 0
+take() {  # BRANCH: fetch its tip; is the copy there?
+  y6 fetch -q --depth 1 --filter=blob:none origin "+refs/heads/$1:refs/heads/tip"
+  at="ycash6 $1 ($(y6 rev-parse --short tip))"
+  [ -n "$(y6 ls-tree tip "$dir")" ]
+}
+
+branch="${1:-$live}"
+found=false
+if [ "$branch" != "$live" ] && [ -n "$(y6 ls-remote --heads origin "refs/heads/$branch")" ] && take "$branch"; then
+  found=true
 fi
-git -C "$tmp/ycash6" show "HEAD:$dir/SHA256SUMS" > "$tmp/SHA256SUMS"
+if ! $found; then
+  if take "$live"; then
+    found=true
+  else
+    # The date is before #250. A commit of the branch since then that touches the directory: the copy was there.
+    y6 fetch -q --shallow-since=2026-12-22 --filter=blob:none origin "+refs/heads/$live:refs/heads/tip"
+    if [ -n "$(y6 log -1 --format=%h tip -- "$dir")" ]; then
+      echo "::error::$at has lost $dir: the model's copy cannot be compared"
+      exit 1
+    fi
+    echo "::notice::$at has no $dir yet; the model's copy is not compared"
+    exit 0
+  fi
+fi
+y6 show "tip:$dir/SHA256SUMS" > "$tmp/SHA256SUMS"
 
 python3 - "$tmp/SHA256SUMS" "$at" <<'PY'
 import hashlib

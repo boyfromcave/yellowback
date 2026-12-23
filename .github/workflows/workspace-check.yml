@@ -72,15 +72,12 @@ jobs:
         run: scripts/extract-spec.sh --check-workspace
       - name: Relative Markdown links resolve
         run: scripts/check-md-links.py
-      # ycash6's CI cannot see a change here. A model change and its copy move together: the check reads the branch of
-      # the same name on ycash6 if there is one, else upgrade/pqready.
+      # ycash6's CI cannot see a change here. A model change and its copy move together: the script reads the branch
+      # of the same name on ycash6 if that has the copy, else upgrade/pqready.
       - name: ycash6's copy of the Falcon multisig model is this one
         env:
           HEAD_REF: ${{ github.head_ref }}
-        run: |
-          ref=upgrade/pqready
-          if [ -n "$HEAD_REF" ] && git ls-remote --exit-code --heads "https://github.com/$REPO_YCASH6.git" "refs/heads/$HEAD_REF" >/dev/null; then ref="$HEAD_REF"; fi
-          scripts/check-model-copy.sh "$ref"
+        run: scripts/check-model-copy.sh "$HEAD_REF"
       - name: Bootstrap dry run
         run: NO_COLOR=1 scripts/bootstrap.sh --dry-run --no-venv
       # A tag pin must still name the recorded commit; a commit pin (upstream has no tags) must still be
