@@ -82,7 +82,7 @@ So the sync sets the release. ycash6, ycash-dd and client features never wait fo
 6. Done means every acceptance criterion is shown by a command and its output, including the cases that must be rejected. A criterion marked "In CL-24" or "checked in ZS-8a" is not yours to show, but you fix it if it fails there.
 7. One package, one pull request, base as named. Consensus changes carry the four-part check and the reason for the tier. No AI attribution.
 8. A shared defect is fixed on every node line in the same change set.
-9. Run heavy jobs with `nice`, never `workflow_dispatch` a test tier for a pull request, and hand over in writing before your context is full.
+9. Run heavy jobs with `nice`, never `workflow_dispatch` a test tier for a pull request, and follow the handoff rule: at 400K tokens of context start handing over, and stop by 450K. Push your branch, write the handoff file (state, evidence, next command, decisions, traps) and report it; the lead starts a fresh agent from it.
 10. Pull requests are public. Never describe a weakness of released software in one; say "SN-n" and what the change does.
 
 ### 4.1 Branches
