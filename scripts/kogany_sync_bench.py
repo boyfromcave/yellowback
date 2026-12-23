@@ -10,8 +10,9 @@
                                      [--address ADDR]... [--mempool-file FILE] [--peer HOST:PORT]
   common: [--rounds 2] [--limit 5] [--memory-limit 10] [--min-free-gb 20] [--json FILE]
 
-A is the baseline (beta6), B the candidate. The two run in turn, A, B, A, B, never side by side,
-each on its own fresh directory, which is deleted after the run.
+A is the baseline (beta6), B the candidate. The two run in turn, A, B, B, A, never side by side,
+each on its own fresh directory, which is deleted after the run. Before each run the script waits
+until the load average is below --max-load, at most --load-wait seconds.
 
 `sync` measures the time from the start of the process until it has finalized `--to` and stops by
 itself (`state.debug_stop_at_height`), and the peak memory. Without `--seed-state` it syncs from
@@ -19,8 +20,10 @@ genesis; with it, from a copy of that directory ("5,000 blocks near the tip").
 `serve` starts the node on a copy of `--seed-state` and measures start-up (until the first RPC
 answer), `getblock` with verbosity 0 and 2 on the same heights, `getaddressutxos` for each
 `--address`, `getblocktemplate` with the transactions of `--mempool-file` (one raw transaction in
-hex on each line) in the mempool, shutdown, and the peak memory. What the node refuses to answer
-is listed as not measured; it is never a number.
+hex on each line) in the mempool, shutdown, and the peak memory. For `getblock` the medians of all
+heights are added up, and once more those of the slowest tenth, so that a few heavy blocks count.
+All reads are warm: each call is made once before it is timed. What the node refuses to answer, and
+what has no --address or --mempool-file, is listed as not measured; then the result is never PASS.
 
 `--config` is a koganyd configuration for the network. The script replaces every path, port and
 peer in it. `--seed-state` is the database directory of a STOPPED node,
@@ -147,6 +150,18 @@ def free_ports(count):
             s.close()
 
 
+def check_listeners(config, ports, path=''):
+    """Refuse a configuration with an address or port this script did not choose."""
+    for key, value in config.items():
+        name = path + key
+        if isinstance(value, dict):
+            check_listeners(value, ports, name + '.')
+        elif (key.endswith(('_addr', '_addrs', '_port', '_endpoint')) or 'listen' in key) \
+                and value not in ['127.0.0.1:%d' % port for port in ports]:
+            raise BenchError('%s = %r: the script does not know this address; take it out of '
+                             '--config' % (name, value))
+
+
 def node_config(base, root, peer, stop_at):
     """The base configuration with every path, port and peer replaced."""
     config = json.loads(json.dumps(base))
@@ -162,6 +177,11 @@ def node_config(base, root, peer, stop_at):
     config['rpc'] = dict(config.get('rpc', {}), listen_addr='127.0.0.1:%d' % rpc,
                          enable_cookie_auth=False, cookie_dir=os.path.join(root, 'rpc'))
     config['rpc'].pop('indexer_listen_addr', None)
+    listeners = [p2p, v2, rpc]
+    for table, name in (('health', 'listen_addr'), ('rpc', 'admin_listen_addr')):
+        if config.get(table, {}).get(name) is not None:
+            listeners += free_ports(1)
+            config[table][name] = '127.0.0.1:%d' % listeners[-1]
     state = config.setdefault('state', {})
     state.update(cache_dir=os.path.join(root, 'state'), ephemeral=False,
                  delete_old_database=False)
@@ -170,9 +190,10 @@ def node_config(base, root, peer, stop_at):
         state['debug_stop_at_height'] = stop_at
     config.pop('metrics', None)
     tracing = config.setdefault('tracing', {})
-    for name in ('log_file', 'endpoint_addr', 'flamegraph'):
+    for name in ('log_file', 'opentelemetry_endpoint', 'flamegraph'):
         tracing.pop(name, None)
     tracing['use_color'] = False
+    check_listeners(config, listeners)
     return config, rpc
 
 
@@ -346,6 +367,35 @@ class Node:
 
 # ---------------------------------------------------------------- the scenarios
 
+def run_order(rounds):
+    """A B, B A, A B, ...: what changes slowly over time meets both builds alike."""
+    return [(number + 1, build) for number in range(rounds)
+            for build in ('AB' if number % 2 == 0 else 'BA')]
+
+
+def wait_for_quiet(max_load, longest, load=lambda: os.getloadavg()[0], sleep=time.sleep):
+    """Wait until the load is at most `max_load`. Returns the load the run starts with."""
+    waited = 0
+    while (now := load()) > max_load:
+        if waited >= longest:
+            print('the load is still %.1f after %d s of waiting: this run is not to be trusted'
+                  % (now, waited), flush=True)
+            break
+        if waited == 0:
+            print('waiting for the load to fall from %.1f to %.1f' % (now, max_load), flush=True)
+        sleep(5)
+        waited += 5
+    return now
+
+
+def total_and_slowest(name, medians):
+    """The sum over all calls, and over the slowest tenth of them (at least one)."""
+    ordered = sorted(medians, reverse=True)
+    tenth = ordered[:-(-len(ordered) // 10)]
+    return {'%s all ms' % name: sum(ordered), '%s slowest ms' % name: sum(tenth)}
+
+
+
 def digest(tool, path):
     done = subprocess.run([tool, path], capture_output=True, text=True)
     if done.returncode:
@@ -395,29 +445,37 @@ def run_serve(args, binary, root, base, record):
         tip = rpc.call('getblockcount')
         record['tip'] = tip
 
-        def measure(name, calls):
-            """The median time of one call, in milliseconds, after one pass that is not counted."""
-            if not calls:
-                return
+        def medians(name, calls):
+            """The median time of each call in milliseconds, after one pass that is not counted."""
             try:
                 for call in calls:
                     rpc.call(*call)
-                times = [rpc.timed(*call)[0] for _ in range(args.repeat) for call in calls]
-                values[name] = 1000 * statistics.median(times)
+                passes = [[rpc.timed(*call)[0] for call in calls] for _ in range(args.repeat)]
+                return [1000 * statistics.median(times) for times in zip(*passes)]
             except BenchError as error:
                 missing[name] = str(error)
+                return None
 
         count = min(args.blocks, tip)
         heights = sorted({tip - i * (args.block_range // max(count, 1) or 1)
-                          for i in range(count)} - {0})
+                          for i in range(count)})
         heights = [str(h) for h in heights if h > 0]
-        measure('getblock 0 ms', [('getblock', h, 0) for h in heights])
-        measure('getblock 2 ms', [('getblock', h, 2) for h in heights])
+        if not heights:
+            missing['getblock'] = 'the state holds no block above genesis'
+        for verbosity in (0, 2):
+            name = 'getblock %d' % verbosity
+            if times := medians(name, [('getblock', h, verbosity) for h in heights]):
+                values.update(total_and_slowest(name, times))
+        if not args.address:
+            missing['getaddressutxos'] = 'no --address was given'
         for number, address in enumerate(args.address):
-            measure('getaddressutxos %d ms' % (number + 1),
-                    [('getaddressutxos', {'addresses': [address]})])
+            name = 'getaddressutxos %d ms' % (number + 1)
+            if times := medians(name, [('getaddressutxos', {'addresses': [address]})]):
+                values[name] = times[0]
 
-        if args.mempool_file:
+        if not args.mempool_file:
+            missing['template ms'] = 'no --mempool-file was given'
+        else:
             accepted, refused = 0, {}
             with open(args.mempool_file) as f:
                 for line in filter(None, map(str.strip, f)):
@@ -427,10 +485,11 @@ def run_serve(args, binary, root, base, record):
                     except BenchError as error:
                         refused[str(error)] = refused.get(str(error), 0) + 1
             record['mempool'] = {'accepted': accepted, 'refused': refused}
-            if refused:
-                missing['template ms'] = 'the mempool did not take every transaction: %s' % refused
-        if 'template ms' not in missing:
-            measure('template ms', [('getblocktemplate',)])
+            if refused or not accepted:
+                missing['template ms'] = ('the mempool took %d transactions and refused: %s'
+                                          % (accepted, refused))
+            elif times := medians('template ms', [('getblocktemplate',)]):
+                values['template ms'] = times[0]
 
         values['shutdown seconds'] = node.stop()
     finally:
@@ -461,6 +520,8 @@ def report(runs, args):
         for name, why in run['missing'].items():
             missing.setdefault(name, '%s: %s' % (run['build'], why))
     results = {}
+    if any(name.startswith('get') for name in series):
+        print('\nreads are warm: each call was made once before it was timed')
     print('\n%-22s %12s %12s %12s %12s  %-9s %s'
           % ('metric', 'A median', 'A spread', 'B median', 'B spread', 'gate', 'difference'))
     for name, sides in series.items():
@@ -520,7 +581,9 @@ def parse(argv):
     ap.add_argument('--rounds', type=int, default=2)
     ap.add_argument('--limit', type=float, default=5.0, help='percent, for times')
     ap.add_argument('--memory-limit', type=float, default=10.0, help='percent')
-    ap.add_argument('--max-load', type=float, default=2.0, help='warn above this load average')
+    ap.add_argument('--max-load', type=float, default=2.0, help='a run should start at or below this load average')
+    ap.add_argument('--load-wait', type=int, default=1800,
+                    help='longest wait for that before each run, in seconds')
     ap.add_argument('--min-free-gb', type=float, default=20.0)
     ap.add_argument('--timeout', type=int, default=7 * 24 * 3600, help='seconds for one run')
     ap.add_argument('--json', help='write every value here')
@@ -563,25 +626,24 @@ def main(argv=None):
 
         need = args.min_free_gb * 1e9 + (tree_bytes(args.seed_state) if args.seed_state else 0)
         runs = []
-        for number in range(args.rounds):
-            for build in ('A', 'B'):
-                free = shutil.disk_usage(args.work).free
-                if free < need:
-                    raise BenchError('%.1f GB free in %s, %.1f GB needed'
-                                     % (free / 1e9, args.work, need / 1e9))
-                root = tempfile.mkdtemp(prefix='bench-%s%d-' % (build, number + 1), dir=args.work)
-                record = {}
-                load = os.getloadavg()[0]
-                try:
-                    scenario = run_sync if args.scenario == 'sync' else run_serve
-                    values, missing = scenario(args, builds[build]['path'], root, base, record)
-                finally:
-                    if not args.keep:
-                        shutil.rmtree(root, ignore_errors=True)
-                runs.append({'build': build, 'round': number + 1, 'load_before': load,
-                             'values': values, 'missing': missing, 'record': record})
-                print('%s round %d: %s' % (build, number + 1, ', '.join(
-                    '%s %.3f' % item for item in values.items())), flush=True)
+        for number, build in run_order(args.rounds):
+            free = shutil.disk_usage(args.work).free
+            if free < need:
+                raise BenchError('%.1f GB free in %s, %.1f GB needed'
+                                 % (free / 1e9, args.work, need / 1e9))
+            load = wait_for_quiet(args.max_load, args.load_wait)
+            root = tempfile.mkdtemp(prefix='bench-%s%d-' % (build, number), dir=args.work)
+            record = {}
+            try:
+                scenario = run_sync if args.scenario == 'sync' else run_serve
+                values, missing = scenario(args, builds[build]['path'], root, base, record)
+            finally:
+                if not args.keep:
+                    shutil.rmtree(root, ignore_errors=True)
+            runs.append({'build': build, 'round': number, 'load_before': load,
+                         'values': values, 'missing': missing, 'record': record})
+            print('%s round %d: %s' % (build, number, ', '.join(
+                '%s %.3f' % item for item in values.items())), flush=True)
         summary, code = report(runs, args)
         if args.json:
             options = {k: v for k, v in vars(args).items() if k not in ('a', 'b')}
