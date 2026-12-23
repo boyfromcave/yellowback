@@ -301,7 +301,8 @@ fits under today's 1,650-byte limit. Only SLH needs `MAX_STANDARD_PQ_SCRIPTSIG`.
 
 `Solver` match (exact): `size == 35 && s[0] == 0x20 && (s[33] == OP_1 || s[33] == OP_2) && s[34] == OP_CHECKPQSIG`.
 `vSolutions = { {scheme}, hash32 }`. Any other scheme byte is `TX_NONSTANDARD` (and fails in the interpreter
-anyway).
+anyway). **For scheme `0x03` §2.1a supersedes this paragraph, from Bonsai's activation on:** the match then takes `OP_3` too, and the
+interpreter accepts it from the Bonsai height. On a network without that height the paragraph stands as written.
 
 ### 2.1a Scheme `0x03`, Bonsai (beta7, 2026-12-23)
 
