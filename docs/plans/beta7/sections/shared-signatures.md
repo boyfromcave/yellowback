@@ -125,6 +125,10 @@ Without `SCRIPT_VERIFY_PQ` nothing here applies: the spend fails with `SCRIPT_ER
 `STRICTENC` (relay policy) accepts the byte `0x11` only from a LEADER. For any other input `0x11` stays an undefined
 hash type: refused by policy, and by consensus treated as today, as a raw byte in the ZIP-243 message.
 
+The LEADER's byte is compared as a whole byte with `0x11`, never masked: `0x31` and `0x91` fail. For a LEADER the `STRICTENC` hash-type test
+is skipped, because (c) is stricter: a leader with any other last byte gives `SCRIPT_ERR_EVAL_FALSE` with and without `STRICTENC`, on every node
+line. "Push-only" is `CScript::IsPushOnly`, which counts `OP_RESERVED` as a push; such a scriptSig then fails with `SCRIPT_ERR_BAD_OPCODE`.
+
 ### 2.5 Error strings
 
 | Where | String | Code, score |
@@ -239,13 +243,13 @@ replay (TR-8b) is still a release gate, as a test of the code.
 `value` is an integer in zatoshi. Hashes are in memory order, not reversed. `inputs[i]` is `""` for success. A runner checks
 `roles`, `inputs`, `valid`, `standardInputs` and `pqSigOps`.
 
-Digest vectors: no shielded part; Sapling spend and output; Yugen version group; two groups in one transaction; 253 inputs (a longer
-CompactSize); a P2SH coin among the spent coins; the same transaction under the PQREADY, Vault and Yugen branch IDs. On the fast testnet PQREADY and Vault start at one height and the epoch carries
+Digest vectors: no shielded part; Sapling spend and output; Yugen version group; two groups in one transaction; 253 inputs; a spent
+script of at least 253 bytes (the CompactSize of a script length; the number of inputs is not hashed); a P2SH coin among the spent coins; the same transaction under the PQREADY, Vault and Yugen branch IDs. On the fast testnet PQREADY and Vault start at one height and the epoch carries
 **Vault's** branch ID, so the cases with that ID have the flag `VAULT` beside `PQ` and `PQ_FALCON`.
 
 Required cases. Valid, for both schemes: 2, 3 and 10 coins; different values; different sequences; two groups; group with P2PKH before, between and after;
 one group plus a singly signed coin of another address; a one-by-one spend of two coins of one address; one coin signed the ordinary way with byte `0x11` (valid by
-consensus, not standard).
+consensus, `standardInputs` true, refused by relay through `STRICTENC`: `SIG_HASHTYPE`). `standardInputs` is the result of `AreInputsStandard` alone.
 Invalid:
 
 | Case | Verdict |
@@ -438,7 +442,7 @@ SS-1, SS-6 and SS-10 run at the same time against the frozen contract. SS-1 and 
   2. `PrecomputedTransactionData`: add `std::optional<PQSharedData> pqShared`, set by both constructors (the byte form decodes the spent coins when there are any).
   3. `BaseSignatureChecker`: `virtual PQShareRole PQShare() const { return PQShareRole::NONE; }`. `TransactionSignatureChecker` answers from `txdata`.
   4. `VerifyScript`, first lines, only with `SCRIPT_VERIFY_PQ`: empty scriptSig on a PQ coin: MEMBER succeeds, else `SCRIPT_ERR_PQ_SHARED`. Role LEADER with a scriptSig that is not push-only: `SCRIPT_ERR_SIG_PUSHONLY`.
-  5. `interpreter.cpp:1147-1150`: accept `0x11` under STRICTENC if `checker.PQShare()` is LEADER.
+  5. `interpreter.cpp:1147-1150`: under STRICTENC skip the hash-type test if `checker.PQShare()` is LEADER (the checker then requires `0x11`, §2.4).
   6. `CheckPQSig` (`:1683`): LEADER requires the byte `0x11` and uses `PQSharedDigest`; every other role is today's code. Then `VerifyPQSignature`, so the cache works.
   7. `script_error.*`: add the new error after `SCRIPT_ERR_PQ_COUNT` and its text.
   8. `vault/node.cpp:190-196` and `:237-247`: correct the "inert placeholder" comments (§4.2). If the transaction has a group and a coin is missing, return an error that says so.
