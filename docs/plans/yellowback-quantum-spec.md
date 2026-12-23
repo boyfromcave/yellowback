@@ -301,8 +301,8 @@ fits under today's 1,650-byte limit. Only SLH needs `MAX_STANDARD_PQ_SCRIPTSIG`.
 
 `Solver` match (exact): `size == 35 && s[0] == 0x20 && (s[33] == OP_1 || s[33] == OP_2) && s[34] == OP_CHECKPQSIG`.
 `vSolutions = { {scheme}, hash32 }`. Any other scheme byte is `TX_NONSTANDARD` (and fails in the interpreter
-anyway). **For scheme `0x03` §2.1a supersedes this paragraph, from Bonsai's activation on:** the match then takes `OP_3` too, and the
-interpreter accepts it from the Bonsai height. On a network without that height the paragraph stands as written.
+anyway). **For scheme `0x03` §2.1a supersedes this paragraph** on the node lines that have Bonsai: there `Solver` returns
+`TX_PQPKH` for the `OP_3` script on every network and at every height, and the interpreter accepts it from the Bonsai height.
 
 ### 2.1a Scheme `0x03`, Bonsai (beta7, 2026-12-23)
 
@@ -340,6 +340,18 @@ and `h >= pqBonsaiHeight`. It sets `SCRIPT_VERIFY_PQ_BONSAI = 1 << 14` beside `S
 A start with a height below PQREADY's, or with the option off regtest, is refused. The height is not recorded in any block database.
 Relay, block templates and wallets use Bonsai only from the common first-use height of the beta7 features (`nPQFeaturesUseHeight`),
 never from the consensus height alone.
+
+**Script type, address and use are three separate things** (ycash6, kogany and the wallets):
+
+| | No Bonsai height on the network | Bonsai height set, before a wallet may use it | From the first use on |
+|---|---|---|---|
+| `Solver` for the `OP_3` script | `TX_PQPKH` | `TX_PQPKH` | `TX_PQPKH` |
+| Address text (§4.1a) | not decoded and not encoded: "invalid address" | decoded and encoded, at every height | the same |
+| Sending to it | refused: invalid address | refused: `pqbonsai-not-active` | yes |
+| The output in relay | nonstandard | nonstandard | standard |
+
+So no wallet can pay an output that nobody can spend. Given up: a message that says why the address is refused. ycash-dd behaves as the
+first column, except that its `Solver` returns `TX_NONSTANDARD`.
 
 **Two predicates.** Which code asks which is consensus.
 
@@ -733,11 +745,14 @@ version to scheme 3.
 
 A Bonsai key cannot hold YED (§2.1a), so the three YED forms are reserved: no program produces them and every decoder refuses them.
 The mainnet version is fixed here so that nothing else takes it; no mainnet wallet makes such an address while mainnet has no Bonsai
-height. ycash-dd decodes none of the six.
+height. **On a network without a Bonsai height ycash6, kogany and the wallets neither decode nor encode any of the six**: "invalid
+address", as on ycash-dd. With a height set the three YEC forms decode at every block height; whether one may be paid is another
+question (§2.1a).
 
 `scripts/pq_addr_prefix.py prove` proves these versions together with the twelve of §4.1 and the three multisig versions
 (`sqk` `4D DD 99`, `tqk` `4F 65 AE`, `rqk` `4C 55 84`): each proved, each the lowest of its hits, all 21 pairwise disjoint and disjoint
-from every other family. The shared vector file of §4.1 does not change; Bonsai addresses are in `pq_bonsai_vectors.json`.
+from every other family. The shared vector file of §4.1 does not change; Bonsai addresses are in `pq_bonsai_vectors.json`, which marks
+the rows that need a Bonsai height and lists the same addresses as refused on mainnet, the slow testnet and a regtest without the option.
 
 ---
 
