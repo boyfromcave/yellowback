@@ -138,7 +138,7 @@ Value pools: new pool id `pq_multisig`; Bonsai is part of `transparent_pq` with 
 | Partial transaction | magic `YPMT` (MS §4.4) |
 
 **Why new record types.** beta6 stops with "post-quantum key corrupt" on a scheme it does not know, and treats that as a corrupt wallet (`src/wallet/walletdb.cpp:1069-1074`, `:1331-1334`). It also takes "highest index held + 1" as the next receive index (`src/wallet/wallet.cpp:1090-1095`),
-so a co-signer key in a `pqkey` record would push an ordinary receive key into the co-signer range. An unknown record type is skipped (`walletdb.cpp:1257`). The new types avoid both, in beta6 and in our own code.
+so a co-signer key in a `pqkey` record would make the wallet skip ordinary receive keys. An unknown record type is skipped (`walletdb.cpp:1257`). The new types avoid both, in beta6 and in our own code.
 
 ### 2.7 Vector files
 

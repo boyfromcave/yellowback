@@ -41,7 +41,7 @@ yellowback-workspace/
 ├── librustzcash6/   WORKING FORK of the patched librustzcash. branch `feature/yellowback`, off `librustzcash6-legacy` (= ec525fae82)
 ├── kogany/          WORKING FORK of Zakura, THE THIRD NODE LINE. branch `upgrade/pqready` (= the line being built; off `kogany-legacy` = b44ec121d); the overlay was ported on `vaults/kogany-compat` until the W9 gate (retired 2026-11-05), see "The third node line" below
 ├── zakura-common-ycash/ WORKING FORK of zakura-core/common (the common fork, kogany plan K-2): the zakura-* librustzcash crates and
-│                    zakura-zcash-script behind kogany's `[patch.crates-io]`. branch `upgrade/vault`, off `zakura-common-ycash-legacy`
+│                    zakura-zcash-script behind kogany's `[patch.crates-io]`. branch `upgrade/pqready`, off `zakura-common-ycash-legacy`
 │                    (= the W0-b base commit, repos.yaml); kogany work on `upgrade/pqready` (`vaults/kogany-compat` retired 2026-11-05)
 │                    (the branches of record are `feature/*`; the branch being built and `repos.yaml`'s is `upgrade/pqready` — rule 2)
 ├── yew/             THE MOBILE WALLET (YEW), its own repo, branch `upgrade/pqready` — plan docs/plans/yellowback-wallet-plan.md

@@ -352,9 +352,9 @@ Rules:
 - **`pqmultisig_sign` refuses unless `amounts` is `"checked"`.** ZIP-243 covers only the signed input's own amount.
   A dishonest creator could show false amounts in two sessions, collect one good signature from each, and burn the
   difference as a fee. This is the known BIP 143 fee attack. A client without a coin set (YEW) must fetch the coins
-  from its server, and show a warning if it cannot.
+  from its server and check their txids, and **refuse to sign if it cannot**.
 - `sign` verifies each signature it makes before it returns it. It signs every input or none. It adds one signer
-  record for each key of the policy it holds, up to `k` in all.
+  record for each key of the policy it holds that has no valid record yet, and replaces its own invalid one. More than `k` may sign.
 - `finalize` uses the `k` valid signers with the lowest positions and runs `VerifyScript` with
   `STANDARD_SCRIPT_VERIFY_FLAGS | GetVaultScriptFlags(tip + 1)`. `send` defaults to false.
 - **Expiry.** The ordinary 40 blocks are too short for people. `expirydelta` defaults to 1,152 blocks (a day at 75
@@ -783,7 +783,7 @@ MS-1 ──┬── MS-2 with MS-7a (the opcode, both C++ lines) ──┬─�
 | MS-OD-1 | The address letter: `sqk…` | **Ruled 2026-12-23: `k`**, as in "k-of-n". `m` is reserved in D-9 for ML-DSA. The `sqm` versions also exist (`4D DD B7`, `4F 65 CC`, `4C 55 A2`) if the lead architect prefers `m` for "multisig" | nothing any more |
 
 Settled here, listed so the lead architect can object: consensus accepts `k = 6`, but no wallet creates it; dust is
-2,541 zat for every multisig output; multisig coins get a pool of their own; co-signer keys use a separate index range;
+2,541 zat for every multisig output; multisig coins get a pool of their own; co-signer keys use a derivation label of their own;
 the partial-transaction format is our own, not PCZT.
 
 ## 11. Sources
