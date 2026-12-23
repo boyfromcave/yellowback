@@ -10,7 +10,7 @@ interval [v * 2^288, (v + 1) * 2^288) (every key hash and every checksum). It re
 at length L exactly when that interval lies inside [val(p) * 58^(L-3), (val(p) + 1) * 58^(L-3)) and
 the first character is not '1' (no leading zero byte). That is a closed-form proof, not a sample.
 
-  scripts/pq_addr_prefix.py prove              # the D-9 table: proof, self-check, sampling, collisions
+  scripts/pq_addr_prefix.py prove              # every version: proof, self-check, sampling, collisions
   scripts/pq_addr_prefix.py search sqf [len]   # every 3-byte version that fixes a prefix
   scripts/pq_addr_prefix.py vectors > pq_address_vectors.json   # the shared vectors file
 
@@ -44,6 +44,28 @@ D9 = {
     ("regtest", "yed", 2): ("yrf", 0x571444),
     ("regtest", "yed", 1): ("yrs", 0x5715AA),
 }
+
+# Scheme 3, Bonsai (quantum spec §4.1a): plain YEC addresses, and the YED forms, which are reserved so that
+# nothing else takes them and which no program produces or accepts.
+BONSAI = {
+    ("main", "yec", 3): ("sqb", 0x4DDC8C),
+    ("test", "yec", 3): ("tqb", 0x4F64A1),
+    ("regtest", "yec", 3): ("rqb", 0x4C5477),
+    ("main", "yed", 3): ("ybb", 0x56AE66),
+    ("test", "yed", 3): ("ytb", 0x572152),
+    ("regtest", "yed", 3): ("yrb", 0x5713CD),
+}
+
+# Multisig addresses, here only to prove that no family overlaps another. Their specification is
+# docs/plans/yellowback-pq-multisig-spec.md. "k" stands where a scheme number stands in the other tables.
+MULTISIG = {
+    ("main", "yec", "k"): ("sqk", 0x4DDD99),
+    ("test", "yec", "k"): ("tqk", 0x4F65AE),
+    ("regtest", "yec", "k"): ("rqk", 0x4C5584),
+}
+
+ALL = {**D9, **BONSAI, **MULTISIG}
+NAMES = {**SCHEMES, 3: "bonsai", "k": "multisig"}
 
 # Every other Base58Check family a Ycash node (src/chainparams.cpp, src/yellowback/params.cpp on
 # ycash-dd upgrade/vault 85ed00309) decodes, per network: (name, version bytes, data bytes after
@@ -164,9 +186,9 @@ def prove() -> int:
         if not ok:
             fail(f"self-check {prefix} {ver.hex()}", errors)
 
-    print("\n== D-9: closed-form proof (every key hash, every checksum), lowest hit, sampling")
+    print("\n== Closed-form proof (every key hash, every checksum), lowest hit, sampling")
     rng = random.Random(0x5946)  # fixed seed: the run is reproducible
-    for (net, coin, scheme), (prefix, v) in D9.items():
+    for (net, coin, scheme), (prefix, v) in ALL.items():
         ver = v.to_bytes(3, "big")
         hits = search(prefix, 3, HASH_BYTES, ADDR_LEN)
         proved = proves(ver, HASH_BYTES, prefix, ADDR_LEN)
@@ -174,7 +196,7 @@ def prove() -> int:
         samples = [bytes(32), b"\xff" * 32] + [rng.randbytes(32) for _ in range(10000)]
         bad = [h for h in samples if not (lambda s: len(s) == ADDR_LEN and s.startswith(prefix))(b58check(ver + h))]
         lo_s, hi_s = b58check(ver + bytes(32)), b58check(ver + b"\xff" * 32)
-        print(f"  {net:7} {coin} {SCHEMES[scheme]:17} {prefix} {hexv(v)}  proved={proved} "
+        print(f"  {net:7} {coin} {NAMES[scheme]:17} {prefix} {hexv(v)}  proved={proved} "
               f"lowest-of-{len(hits)}={lowest} samples={len(samples)} bad={len(bad)}  {lo_s[:8]}…/{hi_s[:8]}…")
         if not proved:
             fail(f"{prefix} {hexv(v)} not proved", errors)
@@ -190,8 +212,8 @@ def prove() -> int:
     all_new = []
     for net in ("main", "test", "regtest"):
         fams = [(name, *interval(ver, rest)) for name, ver, rest in OTHER[net]]
-        new = [(f"{coin}-{SCHEMES[s]} {p}", *interval(v.to_bytes(3, "big"), HASH_BYTES))
-               for (n, coin, s), (p, v) in D9.items() if n == net]
+        new = [(f"{coin}-{NAMES[s]} {p}", *interval(v.to_bytes(3, "big"), HASH_BYTES))
+               for (n, coin, s), (p, v) in ALL.items() if n == net]
         all_new += [(f"{net} {name}", lo, hi, ln) for name, lo, hi, ln in new]
         for name, lo, hi, ln in new:
             for oname, olo, ohi, oln in fams + [f for f in new if f[0] != name]:
@@ -211,16 +233,16 @@ def prove() -> int:
             for name, lo, hi, ln in all_new:
                 if ln == oln and lo < ohi and olo < hi:
                     fail(f"{name} overlaps {net} {oname}", errors)
-    print(f"  all twelve versions distinct and pairwise disjoint across networks and coins: "
-          f"{len({v for _, v in D9.values()}) == 12 and not errors}")
-    # Scheme separation: the scheme is the version, so FN-DSA and SLH-DSA intervals are disjoint by
+    print(f"  all {len(ALL)} versions distinct and pairwise disjoint across networks and coins: "
+          f"{len({v for _, v in ALL.values()}) == len(ALL) and not errors}")
+    # Scheme separation: the scheme is the version, so the intervals of two schemes are disjoint by
     # construction; also check no new version begins with an old 2-byte version (the old form can
     # never be read as a new one, whatever its third byte).
     old2 = {ver for net in OTHER for name, ver, rest in OTHER[net] if name.startswith("old-")}
-    for (net, coin, s), (p, v) in D9.items():
+    for (net, coin, s), (p, v) in ALL.items():
         if v.to_bytes(3, "big")[:2] in old2:
             fail(f"{p} {hexv(v)} begins with an old 2-byte version", errors)
-    print("  scheme 1 and scheme 2 versions differ on every (network, coin); no new version extends an old one")
+    print("  the versions of two schemes differ on every (network, coin); no new version extends an old one")
 
     print("\n" + ("ALL CHECKS PASS" if not errors else f"{len(errors)} FAILURES"))
     return 0 if not errors else 1
