@@ -134,11 +134,11 @@ Value pools: new pool id `pq_multisig`; Bonsai is part of `transparent_pq` with 
 | Coins of the new forms made **before** the update | beta6 did not know the two forms, so it wrote no address row for them and counted them as `transparent_ecc`. Every node that is updated in place makes this good **once, at start, before it connects a block** (IN-11, IN-12, IN-13), and again if beta6 has written to the directory in between. This can be exact, because no such coin can have been spent under beta6: the pass finds all of them in the coin set. The result equals a fresh sync |
 | Wallet record, new types | `pqkey2` / `cpqkey2`: a post-quantum key with `role` (0 own, 1 co-signer) and `mode` (0 regular, 1 custody). Used for **Bonsai keys and co-signer keys**. `pqkey` stays for the rest |
 | | `pqmultisig`: a policy, by policy hash. `pqsigcount`: a key's signature counter |
-| Seed derivation | today's `DerivePQSeed(seed, scheme, index)`: 48 bytes, 60 for scheme 3. Co-signer index from `0x80000000`, never `0xffffffff` (`PQ_INDEX_NONE`, `src/pqkey.h:40`) |
+| Seed derivation | today's `DerivePQSeed(seed, scheme, index)`: 48 bytes, 60 for scheme 3. **Co-signer keys use an HKDF label of their own, `"Ycash PQ multisig key"`, with an index from 0** (multisig specification 4.1), not an index range: yew already uses indexes from `0x80000000`. Never index `0xffffffff` (`PQ_INDEX_NONE`, `src/pqkey.h:40`) |
 | Partial transaction | magic `YPMT` (MS §4.4) |
 
 **Why new record types.** beta6 stops with "post-quantum key corrupt" on a scheme it does not know, and treats that as a corrupt wallet (`src/wallet/walletdb.cpp:1069-1074`, `:1331-1334`). It also takes "highest index held + 1" as the next receive index (`src/wallet/wallet.cpp:1090-1095`),
-so a co-signer key in a `pqkey` record would push an ordinary receive key into the co-signer range. An unknown record type is skipped (`walletdb.cpp:1257`). The new types avoid both, in beta6 and in our own code.
+so a co-signer key in a `pqkey` record would make the wallet skip ordinary receive keys. An unknown record type is skipped (`walletdb.cpp:1257`). The new types avoid both, in beta6 and in our own code.
 
 ### 2.7 Vector files
 
