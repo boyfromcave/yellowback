@@ -36,6 +36,10 @@ class FakeNode:
     def stop(self):
         return 1.0
 
+    def wait_exit(self, _timeout, _watch):
+        self.exit = 0
+        return 10.0
+
     def kill(self):
         pass
 
@@ -97,6 +101,17 @@ class Serve(unittest.TestCase):
         self.assertEqual(text.count('NOT MEASURED'), 2)
         self.assertIn('reads are warm', text)
 
+    def test_no_pass_for_a_sync_without_the_digest_tool(self):
+        args = types.SimpleNamespace(seed_state=None, peer='one:1', to=100, timeout=1, digest_tool=None)
+        with mock.patch.object(bench, 'Node', FakeNode):
+            values, missing = bench.run_sync(args, 'koganyd', '/nowhere', {}, {})
+            self.assertEqual(judge(values, missing)[:2], ('UNDECIDED', 3))
+            args.digest_tool = 'state_digest'
+            with mock.patch.object(bench, 'digest', return_value='tip 100 all'), \
+                    mock.patch.object(bench, 'state_dir'):
+                values, missing = bench.run_sync(args, 'koganyd', '/nowhere', {}, {})
+        self.assertEqual(judge(values, missing)[:2], ('PASS', 0))
+
     def test_everything_measured_passes(self):
         with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:
             f.write('00\n')
@@ -125,11 +140,15 @@ class Config(unittest.TestCase):
                 'metrics': {'endpoint_addr': '0.0.0.0:9999'},
                 'rpc': {'listen_addr': '0.0.0.0:1', 'admin_listen_addr': '0.0.0.0:2',
                         'indexer_listen_addr': '0.0.0.0:3'},
-                'network': {'listen_addr': '[::]:8833', 'zakura': {'listen_addr': '0.0.0.0:4'}}}
+                'zcashd_compat': {'enabled': True, 'zcashd_path': '/other/zcashd'},
+                'network': {'listen_addr': '[::]:8833',
+                            'zakura': {'listen_addr': '0.0.0.0:4', 'bootstrap_peers': ['far@1.2.3.4:5']}}}
         config, _ = bench.node_config(base, '/nowhere', None, None)
         text = bench.toml_text(config)
         self.assertNotIn('0.0.0.0', text)
         self.assertNotIn('[::]', text)
+        self.assertNotIn('1.2.3.4', text)
+        self.assertNotIn('/other', text)
         addresses = [config['health']['listen_addr'], config['rpc']['listen_addr'],
                      config['rpc']['admin_listen_addr'], config['network']['listen_addr'],
                      config['network']['zakura']['listen_addr']]

@@ -173,7 +173,7 @@ def node_config(base, root, peer, stop_at):
     network['cache_dir'] = os.path.join(root, 'network')
     network['identity_dir'] = os.path.join(root, 'identity')
     network.pop('external_addr', None)
-    network.setdefault('zakura', {})['listen_addr'] = '127.0.0.1:%d' % v2
+    network.setdefault('zakura', {}).update(listen_addr='127.0.0.1:%d' % v2, bootstrap_peers=[])
     config['rpc'] = dict(config.get('rpc', {}), listen_addr='127.0.0.1:%d' % rpc,
                          enable_cookie_auth=False, cookie_dir=os.path.join(root, 'rpc'))
     config['rpc'].pop('indexer_listen_addr', None)
@@ -189,6 +189,7 @@ def node_config(base, root, peer, stop_at):
     if stop_at is not None:
         state['debug_stop_at_height'] = stop_at
     config.pop('metrics', None)
+    config.pop('zcashd_compat', None)
     tracing = config.setdefault('tracing', {})
     for name in ('log_file', 'opentelemetry_endpoint', 'flamegraph'):
         tracing.pop(name, None)
@@ -426,12 +427,15 @@ def run_sync(args, binary, root, base, record):
     finally:
         node.kill()
     record['peers'] = sorted(peers)
-    if args.digest_tool:
+    missing = {}
+    if not args.digest_tool:
+        missing['height and state'] = 'no --digest-tool was given'
+    else:
         record['digest'] = digest(args.digest_tool, state_dir(root))
         tip = int(record['digest'].split()[1])
         if tip != args.to:
             raise BenchError('the run stopped at height %d, not at %d' % (tip, args.to))
-    return {'sync seconds': seconds, 'peak memory MB': node.peak_mb}, {}
+    return {'sync seconds': seconds, 'peak memory MB': node.peak_mb}, missing
 
 
 def run_serve(args, binary, root, base, record):
