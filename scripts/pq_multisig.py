@@ -1232,11 +1232,15 @@ def container_rows():
     ok("1-of-1, signed", container_fixture(1, 1, label="g")[0].add(test_key(0)))
     ok("2-of-3, Yugen branch", container_fixture(branch_id=BRANCH_YUGEN, label="h")[0])
 
+    ok("6-of-16: every reader takes a policy that no wallet makes", container_fixture(6, 16, label="i")[0])
+
     def variant(change):
         c = container_fixture(inputs=2, label="b")[0]
         change(c.tx, c.amounts)
         return c
 
+    ok("a Bonsai output, whether Bonsai is active or not", variant(
+        lambda t, a: t.vout.__setitem__(0, (1000, single_script(keys[1]["hash"], SCHEME_BONSAI)))))
     ok("never expires", variant(lambda t, a: setattr(t, "expiry", 0)))
     ok("the highest expiry height", variant(lambda t, a: setattr(t, "expiry", EXPIRY_THRESHOLD - 1)))
     ok("two inputs, no fee",
@@ -1314,6 +1318,8 @@ def container_rows():
     refused("OP_RETURN output", with_tx(changed_tx(lambda t: t.vout.__setitem__(0, (0, b"\x6a\x01\x00")))), SHAPE)
     refused("multisig output with scheme 1",
             with_tx(changed_tx(lambda t: t.vout.__setitem__(0, (1000, b"\x20" + k3[0] + b"\x51\xc3")))), SHAPE)
+    refused("single-key output with scheme 4", with_tx(changed_tx(
+        lambda t: t.vout.__setitem__(0, (1000, single_script(k3[0], 4))))), SHAPE)
     refused("output value below 0", with_tx(changed_tx(lambda t: t.vout.__setitem__(0, (-1, P2PKH)))), SHAPE)
     refused("output value above the limit",
             with_tx(changed_tx(lambda t: t.vout.__setitem__(0, (MAX_MONEY + 1, P2PKH)))), SHAPE)
@@ -2231,6 +2237,10 @@ def mutants():
         "            if sum(map(money_sum, ([a] for a in amounts))) % 2 ** 64 <"
     yield "reader: no bound on the sum of the outputs", "    money_sum(v for v, _ in tx.vout)\n", \
         "    any(money_sum([v]) < 0 for v, _ in tx.vout)\n"
+    yield "reader: refuses a policy with k above 5", "            if parsed is None:", \
+        "            if parsed is None or parsed[0] > MAX_STANDARD_K:"
+    yield "reader: refuses a Bonsai output", "script[33] - 0x50 in (1, 2, 3)", "script[33] - 0x50 in (1, 2)"
+    yield "reader: takes an output of scheme 4", "script[33] - 0x50 in (1, 2, 3)", "script[33] - 0x50 in (1, 2, 3, 4)"
     yield "reader: outputs above the amounts", "if money_sum(amounts) < sum(v for v, _ in tx.vout):", \
         "if money_sum(amounts) < 0:"
     yield "reader: refuses a fee of 0", "if money_sum(amounts) < sum", "if money_sum(amounts) <= sum"

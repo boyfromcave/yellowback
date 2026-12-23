@@ -416,7 +416,8 @@ Rules:
   `STANDARD_SCRIPT_VERIFY_FLAGS | GetVaultScriptFlags(tip + 1)`. `send` defaults to false.
 - `combine` refuses an invalid record (4.4).
 - **Expiry.** The ordinary 40 blocks are too short for people. `expirydelta` is from 4 to 34,560 blocks (30 days at 75 seconds) and defaults to
-  1,152 (a day); another value is `pqmultisig-expirydelta-out-of-range`. 4 is `TX_EXPIRING_SOON_THRESHOLD + 1`, the least that relay takes. The expiry
+  1,152 (a day); another value is `pqmultisig-expirydelta-out-of-range`. 4 is the minimum of the wallet's own `-txexpirydelta`
+  (`TX_EXPIRING_SOON_THRESHOLD + 1`, `src/wallet/wallet.cpp:9511`). Relay takes 3 as well (`src/main.cpp:811`), but then the next block would already make the transaction unsendable. The expiry
   height is `tip + 1 + expirydelta`, but at most one below the next scheduled network upgrade, because signatures bind to a branch ID. If the
   upgrade leaves less than `tip + 1 + 4`, `newtx` refuses with `pqmultisig-branch-changed`. It never makes a transaction without an expiry.
 - **Form.** `newtx` sets nLockTime 0 and every sequence to `0xffffffff`, as every reader demands (4.4). The node's other wallet code sets a lock time (ycash6 `src/wallet/wallet.cpp:7813`): do not reuse that part.
@@ -530,7 +531,8 @@ version that every screen shows. An expiry height is different: it can only end 
 the signer sees; `newtx` never makes one.
 
 "Out of range" is below 0 or above 21,000,000 YEC. **A sum is checked after every addition**, never only at the end: 8,785 amounts of 21,000,000 YEC wrap a 64-bit
-sum to 17,559,262.90448384 YEC, which looks valid. `TX_PQPKH` means every scheme of `pq::IsPlainScheme`. A signature is **not**
+sum to 17,559,262.90448384 YEC, which looks valid. `TX_PQPKH` means schemes 1, 2 and 3 on every line and at every height: a reader judges
+the script, not whether Bonsai is active. Another scheme number is refused. A policy with `k = 6` or more is read too; only wallets do not make one. A signature is **not**
 a reason to refuse: a record is valid if every one of its signatures ends in `0x01` and verifies, and `decode` reports
 `valid` for each. Whether the branch ID is the next block's, whether the transaction has
 expired and whether the coins exist need a node's state, so the vectors do not cover them.

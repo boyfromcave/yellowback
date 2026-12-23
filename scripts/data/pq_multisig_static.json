@@ -2723,6 +2723,85 @@
    "finalize_error": "pqmultisig-incomplete"
   },
   {
+   "name": "6-of-16: every reader takes a policy that no wallet makes",
+   "network": "regtest",
+   "container": "WVBNVAECMVJRUJ4EAACAhSAviQEu5io8RY7PVbGhHW4Bm9H+GA0WQ2sYsdZFMvEapaaqTwAAAAAA/////wKAw8kBAAAAACMgAmmIrIh7o6xlFY+as5c3dco6L/0oRLAdYwmviqtGVsNSwjBaKwQAAAAAIyDDWKkd99lSUKQfvOVc3X20uPUZNW6BgyzbAI1FwnFU5FLDAAAAAPQBAAAAAAAAAAAAAAAAAP0CAgYQAmmIrIh7o6xlFY+as5c3dco6L/0oRLAdYwmviqtGVsMnYXWgMnR8u8Szj58GSwusoa3WLzUiqonf0GbsDda48CprNKHmxeN/95iLenrHdmlkACAEnZFSHNLBKkLvsocwLn4RGk030G4zFRdJzsTFw4e7glYqisMTMdUqGpwr/Xc1nhrorrYDsK4tZt5lsG/FEOSnac7hCFfzOQr2chprdj70ewTaeFPM2Ut1mTgJRD6OIqiKXvE91OVAmS0zD/kOTXTCACg1B2Dw866FjomNYQgmwkruSFAyv0xMLz7d/V1nBWNXE402k2qxzN6eavQvowfv7jfCFEwKuA/PWzRrbnLibUkwbu4J+gUgyOc+NTydGlL56BhjuzNN/WLZ1RNjiRKUnHDBe46q3KDJw9pMu2bufx5e2Qn7SNBPijQ1YziRvWl7utfFSCN35x/TehwyzAOegNdPyEyqO2n3B6Puo6nyomN+UpRmm9YsrCLjuypmvkQJjVeRC7S12Qqsr0j5zR7b0A/ysckhXpAyEJcFxukTaC+djMM/hDbZvHLMWpzfJ0Q982Axcc61QDRdnswB7JqxlAMae8n98wEvtBQEUOIuobpQOGS+kd4V661ErgCAP7lhbMtL2rek3rbilibh9vNd8jgyh4T2hbjvLYHJqFUiJmQJM/Ys7RocGFQmYfMA4fUFAAAAAADr5GkAtB6hW3NRlh1m2XVJB3ig6qvAqe49QAsNFTs6gA==",
+   "error": "",
+   "decode": {
+    "branchid": "50515231",
+    "address": "rqk3bpmqDRnrYyda2iPr8EsdVfzg1kyQXkT82P1CLjYRNrdbbU8um",
+    "k": 6,
+    "n": 16,
+    "inputs": [
+     {
+      "txid": "4faaa6a51af13245d6b1186b43160d18fed19b016e1da1b155cf8e453c2ae62e",
+      "vout": 0,
+      "amount": 100000000
+     }
+    ],
+    "outputs": [
+     {
+      "script": "20026988ac887ba3ac65158f9ab3973775ca3a2ffd2844b01d6309af8aab4656c352c2",
+      "amount": 30000000
+     },
+     {
+      "script": "20c358a91df7d95250a41fbce55cdd7db4b8f519356e81832cdb008d45c27154e452c3",
+      "amount": 69950000
+     }
+    ],
+    "fee": 50000,
+    "expiryheight": 500,
+    "signers": [],
+    "have": 0,
+    "need": 6,
+    "complete": false
+   },
+   "combine_error": "",
+   "finalize_error": "pqmultisig-incomplete"
+  },
+  {
+   "name": "a Bonsai output, whether Bonsai is active or not",
+   "network": "regtest",
+   "container": "WVBNVAECMVJRUMcEAACAhSAviQKZMMRYp38Xb+zbdyqaNd+OeBiEw7JOIisBDR0gRhr6AQAAAAAA/////5kwxFinfxdv7Nt3Kpo13454GITDsk4iKwENHSBGGvoBAQAAAAD/////AugDAAAAAAAAIyBnBWNXE402k2qxzN6eavQvowfv7jfCFEwKuA/PWzRrblPCMTshCgAAAAAjINEjrwOAqFgwA2GViOv8+xkgGorSthHfO/quKcy45+yqUsMAAAAA9AEAAAAAAAAAAAAAAAAAYgIDNZ4a6K62A7CuLWbeZbBvxRDkp2nO4QhX8zkK9nIaa3ZnBWNXE402k2qxzN6eavQvowfv7jfCFEwKuA/PWzRrbt8nRD3zYDFxzrVANF2ezAHsmrGUAxp7yf3zAS+0FARQAOH1BQAAAAAB4fUFAAAAAAB6crgnx4spoYmNWpNklxqtPATU82r7sxyoJsVbV/GFiA==",
+   "error": "",
+   "decode": {
+    "branchid": "50515231",
+    "address": "rqk3hu6h6ZYezJauVy2Qg9GE218oU3hnt7RCjaU8G4toYWbis8r8A",
+    "k": 2,
+    "n": 3,
+    "inputs": [
+     {
+      "txid": "01fa1a46201d0d012b224eb2c38418788edf359a2a77dbec6f177fa758c43099",
+      "vout": 0,
+      "amount": 100000000
+     },
+     {
+      "txid": "01fa1a46201d0d012b224eb2c38418788edf359a2a77dbec6f177fa758c43099",
+      "vout": 1,
+      "amount": 100000001
+     }
+    ],
+    "outputs": [
+     {
+      "script": "2067056357138d36936ab1ccde9e6af42fa307efee37c2144c0ab80fcf5b346b6e53c2",
+      "amount": 1000
+     },
+     {
+      "script": "20d123af0380a8583003619588ebfcfb19201a8ad2b611df3bfaae29ccb8e7ecaa52c3",
+      "amount": 169950001
+     }
+    ],
+    "fee": 30049000,
+    "expiryheight": 500,
+    "signers": [],
+    "have": 0,
+    "need": 2,
+    "complete": false
+   },
+   "combine_error": "",
+   "finalize_error": "pqmultisig-incomplete"
+  },
+  {
    "name": "never expires",
    "network": "regtest",
    "container": "WVBNVAECMVJRUMcEAACAhSAviQKZMMRYp38Xb+zbdyqaNd+OeBiEw7JOIisBDR0gRhr6AQAAAAAA/////5kwxFinfxdv7Nt3Kpo13454GITDsk4iKwENHSBGGvoBAQAAAAD/////AoDDyQEAAAAAIyA1nhrorrYDsK4tZt5lsG/FEOSnac7hCFfzOQr2chprdlLCMTshCgAAAAAjINEjrwOAqFgwA2GViOv8+xkgGorSthHfO/quKcy45+yqUsMAAAAAAAAAAAAAAAAAAAAAAAAAYgIDNZ4a6K62A7CuLWbeZbBvxRDkp2nO4QhX8zkK9nIaa3ZnBWNXE402k2qxzN6eavQvowfv7jfCFEwKuA/PWzRrbt8nRD3zYDFxzrVANF2ezAHsmrGUAxp7yf3zAS+0FARQAOH1BQAAAAAB4fUFAAAAAAAF3nAtp5j73/C+i5vsdnmHSn6kjD+497TE215pS6VTuw==",
@@ -3110,6 +3189,12 @@
    "name": "multisig output with scheme 1",
    "network": "regtest",
    "container": "WVBNVAECMVJRUJ4EAACAhSAviQE8x6kp8EnWusgqsYDeYZEY5XEd6X9aU9o+Pqu/s/R9JQAAAAAA/////wLoAwAAAAAAACMgNZ4a6K62A7CuLWbeZbBvxRDkp2nO4QhX8zkK9nIaa3ZRwzBaKwQAAAAAIyDRI68DgKhYMANhlYjr/PsZIBqK0rYR3zv6rinMuOfsqlLDAAAAAPQBAAAAAAAAAAAAAAAAAGICAzWeGuiutgOwri1m3mWwb8UQ5KdpzuEIV/M5CvZyGmt2ZwVjVxONNpNqsczenmr0L6MH7+43whRMCrgPz1s0a27fJ0Q982Axcc61QDRdnswB7JqxlAMae8n98wEvtBQEUADh9QUAAAAAAI5GHqsafRw2cTHAwEvWJhjRgqlqEFqoPjtIqEv8cY7t",
+   "error": "pqmultisig-container-shape"
+  },
+  {
+   "name": "single-key output with scheme 4",
+   "network": "regtest",
+   "container": "WVBNVAECMVJRUJ4EAACAhSAviQE8x6kp8EnWusgqsYDeYZEY5XEd6X9aU9o+Pqu/s/R9JQAAAAAA/////wLoAwAAAAAAACMgNZ4a6K62A7CuLWbeZbBvxRDkp2nO4QhX8zkK9nIaa3ZUwjBaKwQAAAAAIyDRI68DgKhYMANhlYjr/PsZIBqK0rYR3zv6rinMuOfsqlLDAAAAAPQBAAAAAAAAAAAAAAAAAGICAzWeGuiutgOwri1m3mWwb8UQ5KdpzuEIV/M5CvZyGmt2ZwVjVxONNpNqsczenmr0L6MH7+43whRMCrgPz1s0a27fJ0Q982Axcc61QDRdnswB7JqxlAMae8n98wEvtBQEUADh9QUAAAAAAK4txalBv0ATwl3+PKQwHSnJ8XHn3eJ1B/geQXljpzXT",
    "error": "pqmultisig-container-shape"
   },
   {
