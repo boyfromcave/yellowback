@@ -399,7 +399,7 @@ A reader checks in this order and stops at the first failure. It checks sizes be
 
 | # | It refuses | Error |
 |---|---|---|
-| 0 | More than 1,398,104 characters, before anything is decoded; then more than **1,048,576 bytes** decoded | `pqmultisig-container-malformed` |
+| 0 | More than 2,796,204 characters, before anything is decoded; then more than **2,097,152 bytes** decoded | `pqmultisig-container-malformed` |
 | 1 | Text that is not canonical base64 (encoding the bytes again must give the same text); a wrong magic | `pqmultisig-container-malformed` |
 | 2 | A version other than 1 | `pqmultisig-container-version` |
 | 3 | A wrong checksum, or fewer bytes than the fixed parts need | `pqmultisig-container-malformed` |
@@ -422,19 +422,13 @@ the inputs never changes the result. A union above the size bound is refused wit
 
 **Sizes** (computed, two outputs). A full 2-of-3 with one input is 3,439 bytes. With `k` signers, the largest is 2-of-16 with
 100 inputs: 140,776 bytes, or 187,704 characters of base64. So a file or a paste always works, and one QR code does not.
-More than `k` people may sign, and each adds `898 + 667 × inputs` bytes:
+More than `k` people may sign, and each adds `898 + 667 × inputs` bytes. With all 16 signers and the most inputs of 3.4,
+the largest over all `k` is 1,087,148 bytes, for `k = 1` or 2 with 100 inputs. `scripts/pq_multisig.py sizes` prints every `k`.
 
-| Set, with the most inputs of 3.4 | `k` signers | All 16 signers |
-|---|---|---|
-| 5-of-16, 40 inputs | 140,530 | 443,888 |
-| 3-of-16, 66 inputs | 138,674 | 722,634 |
-| 2-of-16, 96 inputs | 135,244 | 1,044,264 |
-| 2-of-16, 100 inputs (the wallet limit) | 140,776 | **1,087,148**, above the bound |
-
-**Why the bound is 1,048,576 bytes.** A container is hostile input: a reader must know the most memory it can need before
-it decodes. 1 MiB holds every payment a wallet can make with its `k` signers seven times over, and all 16 signers up to 96
-inputs. With 97 to 100 inputs it holds 15 signer records, where 1 or 2 are needed. The text limit alone is not
-enough: 1,398,104 characters can also hold 1,048,577 or 1,048,578 bytes.
+**Why the bound is 2,097,152 bytes (2 MiB).** A container is hostile input: a reader must know the most memory it can need
+before it decodes. 2 MiB holds every container of a payment with up to 100 inputs, which is the wallets' limit, and all 16
+signers, with about 1,000,000 bytes left for more than two outputs. A reader checks the length of the text first and then
+the decoded size: 2,796,204 characters can also hold 2,097,153 bytes.
 
 ### 4.5 Screens
 

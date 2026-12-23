@@ -9,7 +9,7 @@
   "maxstandardk": 5,
   "hashtype": 1,
   "maxstandardscriptsig": 9000,
-  "maxcontainer": 1048576,
+  "maxcontainer": 2097152,
   "versions": {
    "main": "4ddd99",
    "test": "4f65ae",

@@ -643,8 +643,8 @@ def sign(tx, n_in, spent, keys, policy, branch_id=BRANCH_PQREADY):
 MAGIC = b"YPMT"
 MALFORMED = "pqmultisig-container-malformed"
 SHAPE = "pqmultisig-container-shape"
-MAX_CONTAINER = 1_048_576                          # bytes, decoded
-MAX_CONTAINER_TEXT = 1_398_104                     # characters: 4 * ceil(MAX_CONTAINER / 3)
+MAX_CONTAINER = 2_097_152                          # bytes, decoded
+MAX_CONTAINER_TEXT = 2_796_204                     # characters: 4 * ceil(MAX_CONTAINER / 3)
 
 
 def output_known(script):
@@ -689,7 +689,7 @@ class Container:
             raw = base64.b64decode(text, validate=True)
         except (binascii.Error, ValueError) as e:
             raise ContainerError(MALFORMED) from e
-        if len(raw) > MAX_CONTAINER:               # that many characters can also hold one or two bytes more
+        if len(raw) > MAX_CONTAINER:               # that many characters can also hold one byte more
             raise ContainerError(MALFORMED)
         if base64.b64encode(raw).decode() != text or len(raw) < 5 or raw[:4] != MAGIC:
             raise ContainerError(MALFORMED)
@@ -1190,14 +1190,19 @@ def cmd_sizes():
         print("%-7s %6d %37d %20d %12d" % ("%d-of-%d" % (k, n), *row))
         c.that(row == want, "the table of spec 3.4 at %d-of-%d" % (k, n))
     print("\ncontainer bytes, 2 outputs      k signers   all n signers   (bound: %d)" % MAX_CONTAINER)
-    for k, n, inputs, want in ((2, 3, 1, (3439, 5004)), (5, 16, 40, (140530, 443888)), (3, 16, 66, (138674, 722634)), (2, 16, 96, (135244, 1044264)),
-                               (2, 16, 97, (136627, 1054985)), (2, 16, 100, (140776, 1087148))):
+
+    def container_size(k, n, inputs, signers):
         tx = Tx([(bytes(36), b"", 0)] * inputs, [(0, bytes(35))] * 2)
-        row = tuple(len(Container("regtest", 0, tx, raw_policy(k, n, [bytes(32)] * n), [0] * inputs,
-                                  {i: (bytes(PK_BYTES), [bytes(SIG_BYTES)] * inputs) for i in range(m)}).body()) + 32
-                    for m in (k, n))
+        return len(Container("regtest", 0, tx, raw_policy(k, n, [bytes(32)] * n), [0] * inputs,
+                             {i: (bytes(PK_BYTES), [bytes(SIG_BYTES)] * inputs) for i in range(signers)}).body()) + 32
+
+    everyone = []
+    for k, n, inputs in [(2, 3, 1)] + [(k, 16, min(4000 // (20 * k), 100)) for k in range(1, 7)]:
+        row = container_size(k, n, inputs, k), container_size(k, n, inputs, n)
+        everyone.append(row)
         print("%-7s %3d inputs %23d %15d" % ("%d-of-%d" % (k, n), inputs, *row))
-        c.that(row == want, "container size of %d-of-%d with %d inputs" % (k, n, inputs))
+    c.that(everyone[0][0] == 3439 and max(r[0] for r in everyone) == 140776, "container sizes with k signers")
+    c.that(max(r[1] for r in everyone) == 1087148 < MAX_CONTAINER, "the largest container fits the bound")
     dust = 3 * ((44 + scriptsig_size(5, 16) + 43) * 100 // 1000)
     print("dust at 100 zat/kB: %d zat" % dust)
     c.that(dust == 2541, "dust")
@@ -1205,10 +1210,10 @@ def cmd_sizes():
 
 
 def sized_container(size):
-    """A readable container of exactly `size` bytes: 85 inputs, 15 or 16 signer records, filled up with outputs."""
+    """A readable container of exactly `size` bytes: 99 inputs, 15 or 16 signer records, filled up with outputs."""
     keys = sorted(test_keys(16), key=lambda key: key["hash"])
     policy = make_policy(1, [key["hash"] for key in keys])
-    inputs = 85                                                          # odd, so 15 and 16 records differ in parity
+    inputs = 99                                                          # odd, so 15 and 16 records differ in parity
     tx = Tx([(prevout("size", i), b"", 0) for i in range(inputs)], [(0, P2PKH)] * 2000)   # over 65,535 bytes from the start
     for count in (15, 16):
         c = Container("regtest", BRANCH_PQREADY, tx, policy, [1000] * inputs,
