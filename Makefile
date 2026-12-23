@@ -9,7 +9,7 @@ WORKSPACE     := $(notdir $(CURDIR))
 
 
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap pull status status-short pins diff log spec spec-check spec-check-upgrade spec-upgrade spec-in-term spec-check-in-term spec-quantum spec-check-quantum spec-fees spec-check-fees spec-prefix spec-check-prefix spec-beta3 spec-check-beta3 spec-beta4 spec-check-beta4 spec-yugen spec-check-yugen spec-freemove spec-check-freemove spec-pqready spec-check-pqready release-train-check
+.PHONY: help bootstrap pull status status-short pins diff log spec spec-check spec-check-upgrade spec-upgrade spec-in-term spec-check-in-term spec-quantum spec-check-quantum spec-fees spec-check-fees spec-prefix spec-check-prefix spec-beta3 spec-check-beta3 spec-beta4 spec-check-beta4 spec-yugen spec-check-yugen spec-freemove spec-check-freemove spec-pqready spec-check-pqready spec-beta7 spec-check-beta7 release-train-check
 
 help: ## Show this help
 	@printf '\033[1m$(WORKSPACE)\033[0m\n\n'
@@ -100,6 +100,12 @@ spec-check-pqready: ## The pqready line's copies (rpcversion 14, the PQREADY coi
 
 spec-pqready: ## Write the pqready line's copies (the freemove contract with docs/plans/pqready/rpc-contract-delta.md §4.17)
 	@scripts/extract-spec.sh --write-pqready
+
+spec-check-beta7: ## The beta7 line's copies (rpcversion 15, the post-quantum features of 6.25.0-beta7; default the main trees, EXTRACT_SPEC_*_DIR override; other trees skipped)
+	@scripts/extract-spec.sh --check-beta7
+
+spec-beta7: ## Write the beta7 line's copies (the pqready contract with docs/plans/pqready/rpc-contract-delta.md §4.18)
+	@scripts/extract-spec.sh --write-beta7
 
 release-train-check: ## Check every releases/v*.yaml: shape, commits on upgrade/vault, tags, rpcversion, contract copies (testnet plan §5.4; OFFLINE=1: shape only)
 	@python3 scripts/release-train.py check $(if $(OFFLINE),,--online)

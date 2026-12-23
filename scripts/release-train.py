@@ -71,7 +71,7 @@ TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
 # upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
 YUGEN_MINOR = 23
 YUGEN_DROPPED = ("ycash-dd",)
-YUGEN_RPC = (12, 13, 14) # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION); 14 is the PQREADY line's (6.25). extract_spec.py has lines for them (--check-yugen/-freemove/-pqready); the online check does not run them yet
+YUGEN_RPC = (12, 13, 14, 15) # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION); 14 and 15 are the PQREADY line's (6.25.0-beta6, -beta7). extract_spec.py has lines for them (--check-yugen/-freemove/-pqready/-beta7); the online check does not run them yet
 YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
 YUGEN_BRANCH = "upgrade/yugen"
 # The PQREADY line (6.25 and later; docs/plans/pqready/pqready-plan.md PQ-D16, PQ-D21): the Yugen line's train rules,
@@ -424,7 +424,7 @@ def check_online_yugen(train, scratch, log=print):
     """The Yugen line: each commit on its repository's upgrade/yugen (upgrade/pqready from 6.25, line_branch; where there is one) or repos.yaml's
     branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
     ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit (on upgrade/vault, or from
-    6.25 on upgrade/pqready). extract_spec.py has lines for rpcversion 12..14 (--check-yugen, -freemove, -pqready),
+    6.25 on upgrade/pqready). extract_spec.py has lines for rpcversion 12..15 (--check-yugen, -freemove, -pqready, -beta7),
     but this online check does not run them yet, so the contract and spec copies are not compared here."""
     problems = []
     manifest = repos()

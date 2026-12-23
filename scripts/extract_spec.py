@@ -213,21 +213,21 @@ THE BETA4 LINE  (the beta3 line after tag v2, docs/plans/beta4/price-feed.md sec
          fields keep their shape (a string, now possibly a post-quantum address).
   Trees  as the beta3 line, with 11 in place of 10.
 
-THE YUGEN, FREE-MOVEMENT AND PQREADY LINES  (rpcversion 12, 13 and 14: the Yugen RPCs, Yugen free movement, the
-  PQREADY coinbase rule; docs/plans/pqready/rpc-contract-delta.md, PLAN_LATER; `--write-<line>` / `--check-<line>`,
-  `make spec-<line>` / `make spec-check-<line>` for <line> = yugen, freemove, pqready; LATER_LINES)
-  The line is `yugen` when the rpc doc's title states rpcversion 12, `freemove` at 13, `pqready` at 14 and above
+THE YUGEN, FREE-MOVEMENT, PQREADY AND BETA7 LINES  (rpcversion 12 to 15: the Yugen RPCs, Yugen free movement, the
+  PQREADY coinbase rule, the post-quantum features of 6.25.0-beta7; docs/plans/pqready/rpc-contract-delta.md, PLAN_LATER; `--write-<line>` / `--check-<line>`,
+  `make spec-<line>` / `make spec-check-<line>` for <line> = yugen, freemove, pqready, beta7; LATER_LINES)
+  The line is `yugen` when the rpc doc's title states rpcversion 12, `freemove` at 13, `pqready` at 14, `beta7` at 15 and above
   (EXTRACT_SPEC_LINE forces one).
   Spec   the beta4 line's spec copy, unchanged.
   Contract  the contract of the line before (beta4 for `yugen`, without its rpcversion test), then the line's own
-         section of PLAN_LATER (`### 4.15`, `### 4.16`, `### 4.17`) applied as the beta4 delta is. No `yed_*` field
-         changes shape in any of the three; `yed_getinfo.rpcversion` becomes 12, 13 or 14. The section's heading
+         section of PLAN_LATER (`### 4.15` to `### 4.18`) applied as the beta4 delta is. No `yed_*` field
+         changes shape in any of them; `yed_getinfo.rpcversion` becomes 12 to 15. The section's heading
          must state the line's rpcversion.
   Trees  as the beta4 line, with the line's rpcversion in place of 11; kogany gets ycash6's copies on each.
          YecWallet's copy is ycash6's contract on these lines (the node it bundles; lightwalletd's fixture stays
          ycash-dd's), in plain --check and in --check-<line>.
   Bridge  a node tree whose rpc doc title still says 11 (its CI pins a generator whose newest line is beta4) while
-         its node reports 12, 13 or 14 (YELLOWBACK_RPC_VERSION in src/rpc/yellowback.cpp) is read as that line by
+         its node reports 12 to 15 (YELLOWBACK_RPC_VERSION in src/rpc/yellowback.cpp) is read as that line by
          the workspace's checks and writes (tree_line, tree_contract_text): a copy behind the node is STALE and
          --write-<line> moves it. A tree without src/rpc falls back to doc/pqready.md ("`rpcversion` is **N**"),
          then doc/yugen-node.md (the highest "rpcversion N"), and its copy must state that N. contract_text itself
@@ -281,13 +281,14 @@ BETA3_RPCVERSION = 10    # the first rpcversion of the beta3 line (no yed_* shap
 PLAN_BETA4 = os.path.join(ROOT, "docs", "plans", "beta4", "rpc-contract-delta.md")
 SECTION_BETA4 = "4.14"
 BETA4_RPCVERSION = 11    # the first rpcversion of the beta4 line (yed_gettag.payoutScheme; post-quantum payees)
-# The lines after beta4, one delta file with one section per step, each on the one before (THE YUGEN, FREE-MOVEMENT
-# AND PQREADY LINES): (line, its rpcversion, its section). No yed_* shape changes in any of them.
+# The lines after beta4, one delta file with one section per step, each on the one before (THE YUGEN, FREE-MOVEMENT,
+# PQREADY AND BETA7 LINES): (line, its rpcversion, its section). No yed_* shape changes in any of them.
 PLAN_LATER = os.path.join(ROOT, "docs", "plans", "pqready", "rpc-contract-delta.md")
 LATER_LINES = (
     ("yugen", 12, "4.15"),      # the Yugen RPCs (ycash6 doc/yugen-node.md Y-6)
     ("freemove", 13, "4.16"),   # Yugen free movement: yugen_getinfo's pool cap fields, the template's record run
     ("pqready", 14, "4.17"),    # the PQREADY coinbase rule: pqcoinbase in getblocktemplate / getcoinbasetemplatefor
+    ("beta7", 15, "4.18"),      # the post-quantum features of 6.25.0-beta7: getblockchaininfo.pqfeatures
 )
 LATER_NAMES = tuple(name for name, _, _ in LATER_LINES)
 # The lines whose spec copy is the quantum line's, and the lines on which kogany carries ycash6's copies.
@@ -709,7 +710,7 @@ def commands_from_rpcdoc(path, rel=RPCDOC_REL):
 
 
 def doc_line(rpcdoc_path):
-    """One of ALL_LINES (`harden` … `beta4`, then `yugen`, `freemove`, `pqready`): EXTRACT_SPEC_LINE when set, else
+    """One of ALL_LINES (`harden` … `beta4`, then LATER_NAMES): EXTRACT_SPEC_LINE when set, else
     from the rpc doc's title rpcversion."""
     forced = os.environ.get("EXTRACT_SPEC_LINE")
     if forced:
@@ -1406,11 +1407,11 @@ def contract_text_beta4(lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-# ── the lines after beta4: yugen (12), freemove (13), pqready (14) ──────────────────────────────
+# ── the lines after beta4: yugen (12), freemove (13), pqready (14), beta7 (15) ──────────────────────────────
 
 def contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=True):
     """A line of LATER_LINES: the contract of the line before it (beta4 for the first) with this line's section of
-    PLAN_LATER applied (THE YUGEN, FREE-MOVEMENT AND PQREADY LINES). check_version=False: a later line's base."""
+    PLAN_LATER applied (THE YUGEN, FREE-MOVEMENT, PQREADY AND BETA7 LINES). check_version=False: a later line's base."""
     idx = LATER_NAMES.index(line)
     _, ver, section = LATER_LINES[idx]
     rel = os.path.relpath(PLAN_LATER, ROOT)
@@ -1430,11 +1431,11 @@ def contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_ve
     return json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-# ── the bridge: a node tree whose rpc doc title still says 11 while the node reports 12..14 ─────────
+# ── the bridge: a node tree whose rpc doc title still says 11 while the node reports 12..15 ─────────
 
 # The C++ nodes' CI pins this generator at a commit (ycash6 .github/workflows/yellowback-tests.yml YB_WORKSPACE_COMMIT)
 # whose newest line is beta4, and its Yugen bridge requires doc/yellowback-rpc.md's title to stay at 11 while the node
-# reports 12, 13 or 14 (the yed_* contract is the beta4 line's with the two rpcversion fields moved). Until the node
+# reports 12 to 15 (the yed_* contract is the beta4 line's with the two rpcversion fields moved). Until the node
 # moves its title and that pin together, the workspace's own checks read such a tree as the line its node reports.
 # The evidence is what the node reports: YELLOWBACK_RPC_VERSION in src/rpc/yellowback.cpp, the source the node CI's
 # bridge reads (BRIDGE_SOURCE). The contract copy is never evidence: a copy behind the source is then STALE, and
@@ -1458,7 +1459,7 @@ def node_source_version(rpcdoc_path):
 
 
 def bridge_version(rpcdoc_path):
-    """The rpcversion (12..14) a tree reports while its rpc doc's title still says 11, or None (see above)."""
+    """The rpcversion (12..15) a tree reports while its rpc doc's title still says 11, or None (see above)."""
     if doc_line(rpcdoc_path) != "beta4" or os.environ.get("EXTRACT_SPEC_LINE"):
         return None
     later = [ver for _, ver, _ in LATER_LINES]
@@ -1486,7 +1487,7 @@ def tree_line(rpcdoc_path):
 
 def tree_contract_text(lines, lines_v3, rpcdoc_path, rpcdoc_rel):
     """contract_text, or for a bridged tree the contract of the line its node reports (the beta4 contract with
-    yed_getinfo.rpcversion and the top-level rpcversion at that number: no yed_* shape changes in 12..14)."""
+    yed_getinfo.rpcversion and the top-level rpcversion at that number: no yed_* shape changes in 12..15)."""
     line = tree_line(rpcdoc_path)
     if line in LATER_NAMES and doc_line(rpcdoc_path) == "beta4":
         return contract_text_later(line, lines, lines_v3, rpcdoc_path, rpcdoc_rel, check_version=False)

@@ -321,6 +321,14 @@ class Online(unittest.TestCase):
         text = self.yugen_fixture(rpc=14, version="6.25.0-beta6", branch="upgrade/pqready", ktag="v1.9.0-ycash.beta6", train_rpc=14)
         self.assertEqual(self.run_check(text), [])
 
+    def test_a_train_at_rpcversion_15(self):
+        text = self.yugen_fixture(rpc=15, version="6.25.0-beta7", branch="upgrade/pqready", ktag="v1.10.0-ycash.beta7", train_rpc=15)
+        self.assertEqual(self.run_check(text), [])
+
+    def test_a_train_at_15_refuses_nodes_at_14(self):
+        text = self.yugen_fixture(rpc=14, version="6.25.0-beta7", branch="upgrade/pqready", ktag="v1.10.0-ycash.beta7", train_rpc=15)
+        self.assertTrue(any("rpcversion 14" in p for p in self.run_check(text)))
+
     def test_the_yugen_line_online_refuses_a_wrong_rpcversion_and_fork_rev(self):
         problems = self.run_check(self.yugen_fixture(rpc=12, fork_rev="9" * 40))
         self.assertTrue(any("YUGEN_RPC_VERSION" in p or "yugen.rs says rpcversion 12" in p for p in problems), problems)

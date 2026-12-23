@@ -113,7 +113,7 @@ class PrefixLineVersion(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             doc = os.path.join(d, "yellowback-rpc.md")
             for v, line in ((8, "fees"), (9, "prefix"), (10, "beta3"), (11, "beta4"), (12, "yugen"), (13, "freemove"),
-                            (14, "pqready"), (15, "pqready")):
+                            (14, "pqready"), (15, "beta7"), (16, "beta7")):
                 with open(doc, "w", encoding="utf-8") as fh:
                     fh.write("# Yellowback RPC contract (`yed_*`), rpcversion %d\n" % v)
                 self.assertEqual(es.doc_line(doc), line)
