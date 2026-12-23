@@ -200,9 +200,10 @@ sequence counters are regtest-only (`ycash6/src/main.cpp:5278-5287`).
 the wallet; (c) use `z_mergetoaddress`, which sweeps an address to one recipient at the node's fee.
 **Chosen: (c)**: no node change, no second fee formula. Max is offered for one recipient only.
 
-**C-5. Multisig keys in YEW.** (a) Next receive index; (b) a separate index range. **Chosen: (b)**, indices
-from `0x80000000` of `DerivePQSeed(seed, 2, index)` (`yew/core/src/pq.rs:449-456`). A restore finds them
-without touching the receive gap. The account file is still needed for the other co-signers' addresses.
+**C-5. Multisig keys in YEW.** (a) Next receive index; (b) a separate index range; (c) a derivation label of their own.
+**Chosen: (c)**, label `"Ycash PQ multisig key"`, index from 0 (multisig specification 4.1). (b) was dropped because indexes from
+`0x80000000` are in use for change and imported keys. A restore finds the keys without touching the receive gap. The account file is
+still needed for the other co-signers' addresses.
 
 **C-6. Bonsai in the wallets.** YEW and yewd make, receive and spend Bonsai on test networks. YecWallet
 shows it by the node's answer. x402, the paper wallet and Hawkeye do not make Bonsai keys. Reasons: test
@@ -327,11 +328,12 @@ Branch base is `upgrade/pqready` unless stated. Worktree `wt/b7-<name>`, branch 
 - Steps:
   1. **Create**: choose k and n within the spec's maximum; "My key" button (new co-signer key, shown as its
      `sqf…` address); paste, load or scan the others' addresses; reject a duplicate, a wrong checksum, an SLH-DSA or Bonsai address and one of another network; show
-     the address only after the account file is saved.
+     the address only after the account file is saved, with a warning that losing more than n - k keys is final.
   2. **Join**: load an account file, check that it contains one of the wallet's keys, else offer
      "watch only".
   3. **Spend**: recipients, amount, node-priced fee; save the partial transaction as a file.
-  4. **Co-sign**: load a file; show the decoded recipients, change, fee and signers; sign; save.
+  4. **Co-sign**: load a file; show the decoded recipients, change, fee, signers and expiry ("never expires" for 0); sign; save.
+     The sign button is off while `amounts` is not "checked".
   5. **Combine and send**: load several files; show "2 of 3 signed"; send when complete.
   6. Shared addresses have their own list with balances, apart from the spendable total.
   7. The screens show only when `MULTISIG` is scheduled or active, or an account exists.
@@ -341,7 +343,7 @@ Branch base is `upgrade/pqready` unless stated. Worktree `wt/b7-<name>`, branch 
   expired transaction. No screen or log contains a secret.
 - Reviews: 1, plus a second one on step 4 (what the user sees before signing).
 - Risks: transaction expiry is short, so signing by several people can run out. The spend screen must let
-  the user set the expiry within the node's limit; the multisig spec must allow it.
+  the user set the expiry within the node's limits (`expirydelta` 4 to 34,560 blocks).
 
 ### CL-5: YecWallet Bonsai, rpcversion 15, no-deposit names
 - Repo / base / branch: yecwallet-dd / `upgrade/pqready` / `b7/contract-15`
@@ -384,7 +386,7 @@ Branch base is `upgrade/pqready` unless stated. Worktree `wt/b7-<name>`, branch 
 - Goal: every new address and output form is known to the yew core, new modules exist as typed stubs, and
   the fixtures of §2.3 exist, so the other yew packages never edit the same file.
 - Depends on: CL-8b; SS-0, MS-1, BZ-1 (their vector files). Start with the working names / Can run beside: CL-16, CL-9.
-- Owns files: `core/src/{lib,keys,params,pq,coins,store,script,wallet}.rs` (`wallet.rs`: one co-signer accessor), `core/Cargo.toml`, `core/tests/vectors/*`
+- Owns files: `core/src/{lib,keys,params,pq,coins,store,script,wallet}.rs` (`wallet.rs`: one co-signer accessor, with a key reference of its own that no holder, change or imported key of yewd can equal), `core/Cargo.toml`, `core/tests/vectors/*`
   and `PIN`; new `core/src/{bonsai,pq_shared,multisig}.rs` and `core/src/build/multisig_send.rs` as
   stubs; new `core/tests/fixtures/beta7_*.json`.
 - Contract provided: Rust signatures of the stubs (they return an error "not in this build");
@@ -534,13 +536,14 @@ Branch base is `upgrade/pqready` unless stated. Worktree `wt/b7-<name>`, branch 
 - Contract used: MS §3 and §4; `pq_multisig_static.json`, whose containers include signed ones; CL-7's stub signatures.
 - Steps:
   1. Account file and container codecs exactly as the spec; bounded sizes; unknown fields refused.
-  2. Co-signer keys from the index range of C-5; import refuses an account without an own key unless
+  2. Co-signer keys from the label of C-5 (specification 4.1, six vectors); import refuses an account without an own key unless
      the user asks for watch-only.
   3. Sync: add each account's address to the taddr lookups of `sync.rs:285-325`; coins get the class
      `PqMultisig`; a server that refuses the address sets the existing "unknown, not 0" note.
   4. Build: select coins, price by the spec's size for k signers, change to the account.
   5. Describe, sign, combine, finalise. Before signing, fetch each spent transaction with
      `GetTransaction`, check its txid, and compare amount and script with the container.
+     **Refuse to sign if one cannot be fetched or differs.** There is no switch for it. Replay the `signs` rows of the static file.
   6. A gate path `PqMultisigSpend`: only coins of the named account, no data output, no token value.
 - Acceptance, to merge (no node needed): vectors both ways; a 2-of-3 between three yew stores against the mock server;
   **rejected**: a wrong amount in the container, another script, a signer outside the set, a signer

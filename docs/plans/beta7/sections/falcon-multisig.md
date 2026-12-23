@@ -74,7 +74,7 @@ that do not sign, and a general revealed script.
 
 ## 3. Contract
 
-Everything in this section is frozen when MS-1 merges. The other packages build against it.
+**`docs/plans/yellowback-pq-multisig-spec.md` (MS-1) is the contract; where this section differs, that file wins.** Everything in this section is frozen when MS-1 merges. The other packages build against it.
 
 ### 3.1 Constants
 
@@ -304,10 +304,10 @@ any other post-quantum coins, with the hint to use another address for payments.
 
 **Two seats, one person.** Nobody can detect that one person entered two addresses. The joining screen says so.
 
-**Co-signer keys have their own index range**, the same in the node and in YEW (clients section, C-5): index
-`0x80000000 + i`, `i = 0, 1, …`, of today's `DerivePQSeed(seed, 0x02, index)`. Options were the ordinary receive
-range or a range of its own. A key used only inside a policy leaves no trace on the chain before the first spend, so
-the ordinary restore scan would miss it. In its own range, a restore can simply derive the first keys.
+**Co-signer keys have a derivation label of their own**, the same in the node and in YEW (clients section, C-5): HKDF label
+`"Ycash PQ multisig key"`, index `i = 0, 1, …`. An index range of today's derivation was the first choice, but yew already uses
+indexes from `0x80000000` for change and imported keys. A key used only inside a policy leaves no trace on the chain before the
+first spend, so the ordinary restore scan would miss it; with its own label a restore simply derives the first keys.
 
 No proof that a person holds the key is needed for safety: keys are not combined, so a false key can only be a seat
 that never signs. A wallet should still offer a test spend.
@@ -532,7 +532,7 @@ MS-1 ──┬── MS-2 with MS-7a (the opcode, both C++ lines) ──┬─�
 - Owns files: `src/script/pqmultisig.{h,cpp}` and `src/test/pq_multisig_tests.cpp` (stubs from IN-2a),
   `src/test/data/pq_multisig_spends.json` and `pq_multisig_static.json` (new), `src/fuzzing/PQMultisig/` (new).
   The hooks of steps 2 and 3 are made by IN-2a (IN-4a on ycash-dd): check them, do not edit those files.
-- Contract used or provided: provides `pq_multisig_spends.json` and
+- Contract used or provided: provides `pq_multisig_spends.json` (with one two-fault row for each neighbouring pair of evaluation steps) and
   `ParsePQMultisigPolicy`, `PQMultisigPolicyHash`, `EvalPQMultisig(stack, script, flags, checker, branchId, serror)`.
 - Steps:
   1. Write the parser, the hash and `EvalPQMultisig` in the new file.
@@ -622,9 +622,12 @@ MS-1 ──┬── MS-2 with MS-7a (the opcode, both C++ lines) ──┬─�
   `doc/pq-multisig.md` (new). The rows in `src/rpc/register.h`, `src/rpc/common.h` and the Makefiles come from IN-2a.
 - Contract used or provided: provides the codec to MS-6b and the reference bytes to YecWallet and YEW.
 - Steps: 1. Codec with size checks before allocation. 2. The four RPCs. 3. Amount check against the coin set and the
-  mempool. 4. `finalize` runs `VerifyScript` before it answers. 5. User document with a full 2-of-3 example.
+  mempool. 4. `finalize` runs `VerifyScript` before it answers. 5. User document with a full 2-of-3 example. It says that large containers go through `ycash-cli -stdin`, because a system may limit one argument.
 - Acceptance criteria:
-  - All `containers` rows of the static file decode or fail with the named error.
+  - All `containers` rows of the static file decode or fail with the named error, in the specification's order.
+  - Own tests for the text bound (2,796,204 characters, 2 MiB decoded), the limit of 16 records and the sums that would overflow 64 bits.
+  - `finalize` uses the k valid records with the lowest key index and ignores invalid ones. Policy sigops of a spend: 20k.
+  - Refused as `-shape`: nLockTime other than 0, a sequence other than 0xffffffff, a duplicate outpoint, no outputs, an expiry of 500,000,000 or more.
   - Combine gives the same bytes for every order of the inputs.
   - Rejected: another transaction, another branch ID, a tampered amount, a tampered signature, a transaction with a
     Sapling output, a file with trailing bytes, an expired transaction.
@@ -643,7 +646,7 @@ MS-1 ──┬── MS-2 with MS-7a (the opcode, both C++ lines) ──┬─�
 - Steps:
   1. The record, load, and `pqmultisig_import`: `AddWatchOnly(script)`, move the co-signer counter past each held co-signer key,
      `keysearch`, rescan.
-  2. `pqmultisig_newkey`, `pqmultisig_getkey`, `pqmultisig_list`. Co-signer indexes have a counter of their own.
+  2. `pqmultisig_newkey`, `pqmultisig_getkey`, `pqmultisig_list`. Co-signer keys are derived with the label of their own (specification 4.1, six vectors) and have a counter of their own from 0.
   3. Check what IN-8 made: `EnsurePQRecipientPayable` (`rpcwallet.cpp:186`), `EnsurePQAmountNotDust` and the `z_sendmany` recipient
      path (`:7679`) know the new destination. The atomic-swap RPC uses the same helper (`src/rpc/atomicswap.cpp:661`).
   4. The export and import text of the policies and co-signer keys.
@@ -655,9 +658,9 @@ MS-1 ──┬── MS-2 with MS-7a (the opcode, both C++ lines) ──┬─�
   - Spendable balance RPCs do not change when a policy is imported. A coin sent to a co-signer key's `sqf…` address appears in the spendable balance and can be spent.
   - Rejected: a record whose address does not match; a second import with another `k`; paying `sqk…` before `H_U`; YED or a vault RPC naming `sqk…`.
 - Reviews: two (one on the wallet file and key handling).
-- Risks / traps: **the co-signer range must not reach the ordinary counter.** `NotePQIndex` (`wallet.cpp:1093`),
-  `SeedPQIssued` and `PQIssued` take "one past the highest index held". One co-signer key would push the next receive
-  key to `0x80000001`, and beta6 would do the same after a downgrade. The record role of IN-8 prevents both; test it here. An encrypted locked
+- Risks / traps: **co-signer indexes must not reach the ordinary counter.** `NotePQIndex` (`wallet.cpp:1093`),
+  `SeedPQIssued` and `PQIssued` take "one past the highest index held". A co-signer key counted there would skip receive
+  keys, and beta6 would do the same after a downgrade. The record role of IN-8 prevents both; test it here. An encrypted locked
   wallet cannot run `keysearch`; say so in the result, do not fail silently.
 
 ### MS-6b: ycash6, wallet: build and sign
@@ -666,12 +669,12 @@ MS-1 ──┬── MS-2 with MS-7a (the opcode, both C++ lines) ──┬─�
 - Depends on: MS-5, MS-6a / Can run beside: MS-7b, MS-8a, MS-8b, MS-9, SS-4, BZ-4.
 - Owns files: `src/wallet/rpcpqmultisig.cpp` (after MS-6a), `src/wallet/pqmultisigspend.{h,cpp}` (stub from IN-2a), `qa/rpc-tests/pq_multisig_sign.py` (stub from IN-2a).
 - Contract used or provided: section 4.3 and 4.4.
-- Steps: 1. `newtx`: coin choice, fee with the real `k` and `n`, change, expiry, locks. 2. `sign`: the amount check first, then each key of the policy the wallet holds, verified before it is returned. 3. The three-wallet test.
+- Steps: 1. `newtx`: coin choice, fee with the real `k` and `n`, change, expiry (`expirydelta` 4 to 34,560), nLockTime 0, final sequences, at most 100 inputs (`too-many-inputs`), locks and their end as specification 4.3 says. 2. `sign`: the amount check first, then each key of the policy the wallet holds, verified before it is returned. 3. The three-wallet test.
 - Acceptance criteria:
   - The three-node test of MS-6a goes on: each pair of wallets can spend. Built with `k = 5`, `n = 16`, the size equals the table of 3.4.
   - Rejected: one signer alone (`pqmultisig-incomplete`); `k = 6` at `create`; signing with a false amount; signing after a branch change; an expired container; a locked wallet.
 - Reviews: two (one on key handling).
-- Risks / traps: never sign what was not shown: the outputs come from the transaction, not from text beside it.
+- Risks / traps: never sign what was not shown: the outputs come from the transaction, not from text beside it. **Never sign unless `amounts` is "checked"**: a signature commits to the amount of its own input only, so false amounts across two sessions could hide a fee.
 
 ### MS-7a and MS-7b: ycash-dd, opcode and policy
 - Repo / base branch / worktree and branch name: ycash-dd / `upgrade/pqready` / `wt/b7-ms-op-dd`, `b7/ms-op`; then
