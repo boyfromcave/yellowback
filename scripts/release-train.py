@@ -39,7 +39,8 @@ also clones each component (commit graph only, plus the few files read) and chec
     "rpcversion" equal the train's;
   - the contract copies: the workspace at `workspace` runs its scripts/extract_spec.py check for
     that rpcversion's line against ycash-dd, ycash6, yecwallet-dd and lightwalletd-dd at their
-    train commits (the `make spec-check` logic);
+    train commits (the `make spec-check` logic). A Yugen- or PQREADY-line train after 6.25.0-beta6: kogany's copies
+    too, ycash-dd at its tag vault-params/v<version> (else its branch tip), and a skipped copy is refused;
   - hawkeye's pinned wyec commit (eth/tools/fetch-wyec.sh WYEC_COMMIT) is the train's wyec commit.
 
 `pins` prints TRAIN_<SECTION>_<KEY>=<value> lines (upper case, '-' as '_'), every value validated,
@@ -71,7 +72,7 @@ TAGGED = {"ycash6": "v{version}", "ycash-dd": "vault-params/v{version}"}
 # upgrade/yugen branch where the repository has one, else on repos.yaml's branch (check_online_yugen).
 YUGEN_MINOR = 23
 YUGEN_DROPPED = ("ycash-dd",)
-YUGEN_RPC = (12, 13, 14, 15) # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION); 14 and 15 are the PQREADY line's (6.25.0-beta6, -beta7). extract_spec.py has lines for them (--check-yugen/-freemove/-pqready/-beta7); the online check does not run them yet
+YUGEN_RPC = (12, 13, 14, 15) # the Yugen line's YELLOWBACK_RPC_VERSION (= YUGEN_RPC_VERSION); 14 and 15 are the PQREADY line's (6.25.0-beta6, -beta7)
 YUGEN_COMPONENTS = ("kogany", "zakura-common-ycash", "yugen-bundler")
 YUGEN_BRANCH = "upgrade/yugen"
 # The PQREADY line (6.25 and later; docs/plans/pqready/pqready-plan.md PQ-D16, PQ-D21): the Yugen line's train rules,
@@ -86,6 +87,9 @@ YUGEN_RPC_SOURCES = {
                ("src/rpc/yugen.cpp", r"static const int YUGEN_RPC_VERSION\s*=\s*(\d+)\s*;")],
     "kogany": [("crates/kogany-rpc/src/yugen.rs", r"pub const YUGEN_RPC_VERSION: i64 = (\d+);")],
 }
+# From 6.25 also kogany's yed_* constant (the 6.24 releases shipped it at 11 beside YUGEN_RPC_VERSION 13).
+PQREADY_RPC_SOURCES = dict(YUGEN_RPC_SOURCES, kogany=YUGEN_RPC_SOURCES["kogany"] + [
+    ("crates/kogany-rpc/src/yed/mod.rs", r"pub const YED_RPC_VERSION: i64 = (\d+);")])
 # The crate forks pinned by exact rev in a node's Cargo.toml: (node, fork, repository URL fragment).
 YUGEN_CRATE_PINS = [("ycash6", "librustzcash6", "boyfromcave/librustzcash6"),
                     ("kogany", "zakura-common-ycash", "boyfromcave/zakura-common-ycash")]
@@ -118,6 +122,19 @@ CLIENT_CONTRACTS = {
     "yecwallet-dd": "docs/yellowback-rpc-contract.json",
     "lightwalletd-dd": "testdata/yellowback/contract.json",
 }
+# The Yugen and PQREADY lines: rpcversion -> the extract_spec.py check, the trees it reads (SPEC_TREES and kogany's)
+# and every copy it must report as compared: extract_spec.py exits 0 when it skips a tree, the train does not.
+# Trains up to YUGEN_SPEC_FREE_LAST were released without this comparison and stay as they are.
+YUGEN_SPEC_MODE = {12: "--check-yugen", 13: "--check-freemove", 14: "--check-pqready", 15: "--check-beta7"}
+YUGEN_SPEC_TREES = dict(SPEC_TREES, kogany=("EXTRACT_SPEC_KOGANY_DIR", ["doc", "crates/kogany-rpc"]))
+YUGEN_SPEC_COPIES = {
+    "ycash-dd": ("doc/yellowback-spec.md", "doc/yellowback-rpc-contract.json"),
+    "ycash6": ("doc/yellowback-spec.md", "doc/yellowback-rpc-contract.json"),
+    "yecwallet-dd": ("docs/yellowback-rpc-contract.json",),
+    "lightwalletd-dd": ("testdata/yellowback/contract.json",),
+    "kogany": ("doc/yellowback-spec.md", "doc/yellowback-rpc-contract.json", "doc/vault-rpc-contract.json"),
+}
+YUGEN_SPEC_FREE_LAST = "6.25.0-beta6"
 NODE_RPC_SOURCE = "src/rpc/yellowback.cpp"
 HAWKEYE_WYEC_PIN = "eth/tools/fetch-wyec.sh"
 
@@ -420,12 +437,72 @@ def spec_check(workspace_dir, mode, trees):
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
 
+def paired_ycash_dd(train, scratch, log):
+    """(Remote, commit) of the ycash-dd that goes with a Yugen-line train, which does not name it: its pairing tag
+    vault-params/v<version>, or before that tag exists the tip of the line's branch. lightwalletd-dd's contract copy
+    is ycash-dd's, so the comparison needs it."""
+    entry = repos().get("ycash-dd") or {}
+    if not entry.get("url") or not entry.get("branch"):
+        raise TrainError("ycash-dd: no url/branch in repos.yaml")
+    lb = line_branch(train)
+    remote = Remote("ycash-dd", entry["url"], entry["branch"], scratch, extra=(lb,))
+    tag = TAGGED["ycash-dd"].format(version=train["release"]["version"])
+    commit = remote.tag_commit(tag)
+    if commit is None:
+        branch = lb if lb in remote.extra else remote.branch
+        commit = git("rev-parse", "refs/heads/" + branch, cwd=remote.dir).stdout.strip()
+        log("note %-20s %s is not tagged yet: compared at the tip of %s, %s" % ("ycash-dd", tag, branch, commit[:12]))
+    elif not remote.on_branch(commit):
+        raise TrainError("ycash-dd: tag %s names %s, not on %s or release/*" % (tag, commit, " or ".join(remote.extra + [remote.branch])))
+    return remote, commit
+
+
+def not_compared(output):
+    """The copies of YUGEN_SPEC_COPIES that extract_spec.py's `copies match (...)` line does not name."""
+    m = re.search(r"copies match \((.*)\)\s*$", output, flags=re.M)
+    paths = m.group(1).split(", ") if m else []
+    return ["%s/%s" % (name, copy) for name, copies in YUGEN_SPEC_COPIES.items() for copy in copies
+            if not any(p.endswith("%s-tree/%s" % (name, copy)) for p in paths)]
+
+
+def check_copies_yugen(train, remotes, ws, scratch, log):
+    """The spec and contract copies of a Yugen-line train against the generator at its workspace commit."""
+    rpc, mode = int(train["release"]["rpcversion"]), YUGEN_SPEC_MODE[int(train["release"]["rpcversion"])]
+    dd, dd_commit = paired_ycash_dd(train, scratch, log)
+    sources = {name: (remotes[name], train[name]["commit"]) for name in YUGEN_SPEC_TREES if name != "ycash-dd"}
+    sources["ycash-dd"] = (dd, dd_commit)
+    problems = []
+    got = node_rpcversion(dd.show(dd_commit, NODE_RPC_SOURCE))
+    if got != rpc:
+        problems.append("ycash-dd: %s at %s says rpcversion %s, the train says %d" % (NODE_RPC_SOURCE, dd_commit[:12], got, rpc))
+    for name in YUGEN_SPEC_COPIES:
+        path = CLIENT_CONTRACTS.get(name, "doc/yellowback-rpc-contract.json")
+        remote, commit = sources[name]
+        got = contract_rpcversion(remote.show(commit, path))
+        if got != rpc:
+            problems.append("%s: %s states rpcversion %s, the train says %d" % (name, path, got, rpc))
+    if problems:
+        return problems
+    ws_dir = ws.materialize(train["release"]["workspace"], ["scripts", "docs"], os.path.join(scratch, "workspace"))
+    trees = {var: sources[name][0].materialize(sources[name][1], paths, os.path.join(scratch, name + "-tree"))
+             for name, (var, paths) in YUGEN_SPEC_TREES.items()}
+    ok, output = spec_check(ws_dir, mode, trees)
+    for line in output.splitlines():
+        log("     | " + line)
+    if not ok:
+        return ["the contract and spec copies differ from the workspace's (extract_spec.py %s)" % mode]
+    missing = not_compared(output)
+    if missing:
+        return ["extract_spec.py %s did not compare %s" % (mode, ", ".join(missing))]
+    log("ok   contract and spec copies (extract_spec.py %s at workspace %s)" % (mode, train["release"]["workspace"][:12]))
+    return []
+
+
 def check_online_yugen(train, scratch, log=print):
     """The Yugen line: each commit on its repository's upgrade/yugen (upgrade/pqready from 6.25, line_branch; where there is one) or repos.yaml's
     branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
     ycash6's contract copy; the crate-fork revs; hawkeye's wyec pin; the workspace commit (on upgrade/vault, or from
-    6.25 on upgrade/pqready). extract_spec.py has lines for rpcversion 12..15 (--check-yugen, -freemove, -pqready, -beta7),
-    but this online check does not run them yet, so the contract and spec copies are not compared here."""
+    6.25 on upgrade/pqready); after YUGEN_SPEC_FREE_LAST the contract and spec copies (check_copies_yugen)."""
     problems = []
     manifest = repos()
     rpc = int(train["release"]["rpcversion"])
@@ -455,7 +532,7 @@ def check_online_yugen(train, scratch, log=print):
                 problems.append("%s: tag %s names %s, the train says %s" % (name, tag, tagged, commit))
     if problems:
         return problems
-    for name, sources in YUGEN_RPC_SOURCES.items():
+    for name, sources in (PQREADY_RPC_SOURCES if pqready_line(train) else YUGEN_RPC_SOURCES).items():
         for path, pattern in sources:
             m = re.search(pattern, remotes[name].show(train[name]["commit"], path) or "")
             got = int(m.group(1)) if m else None
@@ -477,9 +554,11 @@ def check_online_yugen(train, scratch, log=print):
     ws = Remote("workspace", WORKSPACE_URL, "upgrade/vault", scratch, extra=(lb,) if lb == PQREADY_BRANCH else ())
     if not ws.on_branch(train["release"]["workspace"]):
         return ["workspace: %s is not on %s" % (train["release"]["workspace"], " or ".join(ws.extra + ["upgrade/vault"]))]
-    log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin; "
-        "the online check does not run extract_spec.py's line for rpcversion %d: contract and spec copies not compared" % (rpc, rpc))
-    return problems
+    log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin" % rpc)
+    if version_order(train["release"]["version"]) <= version_order(YUGEN_SPEC_FREE_LAST):
+        log("note contract and spec copies not compared: a train up to %s" % YUGEN_SPEC_FREE_LAST)
+        return problems
+    return check_copies_yugen(train, remotes, ws, scratch, log)
 
 
 def check_online(train, scratch, log=print):

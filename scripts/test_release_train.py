@@ -277,8 +277,9 @@ class Online(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(trees["EXTRACT_SPEC_WALLET_DIR"], "docs", "yellowback-rpc-contract.json")))
         self.assertTrue(os.path.isfile(os.path.join(ws, "scripts", "extract_spec.py")))
 
-    def yugen_fixture(self, rpc=13, fork_rev=None, version="6.24.0-beta6", branch="upgrade/yugen", ktag="v1.8.0-ycash.beta6", train_rpc=13):
-        """The Yugen line's extra components: ycash6/kogany on upgrade/yugen, the bundler by YUGEN_URLS."""
+    def yugen_fixture(self, rpc=13, fork_rev=None, version="6.24.0-beta6", branch="upgrade/yugen", ktag="v1.8.0-ycash.beta6", train_rpc=13, **at):
+        """The Yugen line's extra components: ycash6/kogany on upgrade/yugen, the bundler by YUGEN_URLS. `at` puts one
+        place at another rpcversion than `rpc`: kogany_yugen, kogany_yed, kogany_doc, dd, wallet, lwd."""
         src = os.path.join(self.tmp, "src")
         commits = dict(self.commits)
         for name in ("librustzcash6", "zakura-common-ycash"):
@@ -296,8 +297,22 @@ class Online(unittest.TestCase):
                 fh.write(text)
         git(ycash6, "add", "-A"); git(ycash6, "commit", "-q", "-m", "yugen")
         commits["ycash6"] = git(ycash6, "rev-parse", "HEAD")
+        for name, key, rels in (("ycash-dd", "dd", ["src/rpc/yellowback.cpp", "doc/yellowback-rpc-contract.json"]),
+                                ("yecwallet-dd", "wallet", ["docs/yellowback-rpc-contract.json"]),
+                                ("lightwalletd-dd", "lwd", ["testdata/yellowback/contract.json"])):
+            repo = os.path.join(src, name)
+            git(repo, "checkout", "-q", "-b", branch)
+            for rel in rels:
+                with open(os.path.join(repo, rel), encoding="utf-8") as fh:
+                    text = fh.read().replace("8", str(at.get(key, rpc)))
+                with open(os.path.join(repo, rel), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            git(repo, "commit", "-q", "-am", "rpcversion")
+            commits[name] = git(repo, "rev-parse", "HEAD")
         commits["kogany"] = make_repo(os.path.join(src, "kogany"), {
-            "crates/kogany-rpc/src/yugen.rs": "pub const YUGEN_RPC_VERSION: i64 = %d;\n" % rpc,
+            "crates/kogany-rpc/src/yugen.rs": "pub const YUGEN_RPC_VERSION: i64 = %d;\n" % at.get("kogany_yugen", rpc),
+            "crates/kogany-rpc/src/yed/mod.rs": "pub const YED_RPC_VERSION: i64 = %d;\n" % at.get("kogany_yed", rpc),
+            "doc/yellowback-rpc-contract.json": '{"rpcversion": %d}\n' % at.get("kogany_doc", rpc),
             "Cargo.toml": cargo("boyfromcave/zakura-common-ycash", commits["zakura-common-ycash"])}, branch=branch)
         commits["yugen-bundler"] = make_repo(os.path.join(src, "yugen-bundler"), {"README": "b\n"}, branch=branch)
         with open(rt.REPOS_FILE, "a", encoding="utf-8") as fh:
@@ -312,22 +327,102 @@ class Online(unittest.TestCase):
             commits["kogany"], ktag, commits["zakura-common-ycash"], commits["yugen-bundler"])
 
     def test_the_yugen_line_online(self):
-        self.assertEqual(self.run_check(self.yugen_fixture()), [])
-        self.assertEqual(self.spec_calls, [])   # no spec line for rpcversion 13 yet
+        self.assertEqual(self.run_check(self.yugen_fixture(kogany_yed=11)), [])   # as the 6.24 releases shipped
+        self.assertEqual(self.spec_calls, [])   # a train up to 6.25.0-beta6: copies not compared
 
     def test_the_pqready_line_online_reads_upgrade_pqready(self):
         self.assertEqual(rt.line_branch({"release": {"version": "6.25.0-beta6"}}), "upgrade/pqready")
         self.assertEqual(rt.line_branch({"release": {"version": "6.24.1-beta6"}}), "upgrade/yugen")
-        text = self.yugen_fixture(rpc=14, version="6.25.0-beta6", branch="upgrade/pqready", ktag="v1.9.0-ycash.beta6", train_rpc=14)
-        self.assertEqual(self.run_check(text), [])
+        text = self.yugen_fixture(rpc=14, version="6.25.0-beta6", branch="upgrade/pqready", ktag="v1.9.0-ycash.beta6", train_rpc=14,
+                                  lwd=13)
+        self.assertEqual(self.run_check(text), [])   # the last train whose copies are not compared
+        self.assertEqual(self.spec_calls, [])
+
+    def beta7(self, rpc=15, **at):
+        return self.yugen_fixture(rpc=rpc, version="6.25.0-beta7", branch="upgrade/pqready", ktag="v1.10.0-ycash.beta7", train_rpc=15, **at)
+
+    def compared(self, *left_out):
+        """A spec_check that reports every copy as compared but those of the trees in left_out, as extract_spec.py prints it."""
+        def run(ws, mode, trees):
+            self.spec_calls.append((ws, mode, trees))
+            var = {name: v for name, (v, _) in rt.YUGEN_SPEC_TREES.items()}
+            paths = [os.path.join(trees[var[n]], c) for n, copies in rt.YUGEN_SPEC_COPIES.items() if n not in left_out for c in copies]
+            skipped = "".join("spec-check-beta7: skipped %s (not the beta7 line)\n" % n for n in left_out)
+            return True, "%sspec-check-beta7: %d beta7 copies match (%s)" % (skipped, len(paths), ", ".join(paths))
+        rt.spec_check = run
 
     def test_a_train_at_rpcversion_15(self):
-        text = self.yugen_fixture(rpc=15, version="6.25.0-beta7", branch="upgrade/pqready", ktag="v1.10.0-ycash.beta7", train_rpc=15)
-        self.assertEqual(self.run_check(text), [])
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7()), [])
+        (_, mode, trees), = self.spec_calls
+        self.assertEqual(mode, "--check-beta7")
+        self.assertEqual(sorted(trees), ["EXTRACT_SPEC_KOGANY_DIR", "EXTRACT_SPEC_LWD_DIR", "EXTRACT_SPEC_NODE6_DIR",
+                                         "EXTRACT_SPEC_NODE_DIR", "EXTRACT_SPEC_WALLET_DIR"])
+        self.assertTrue(os.path.isdir(os.path.join(trees["EXTRACT_SPEC_KOGANY_DIR"], "crates", "kogany-rpc")))
 
     def test_a_train_at_15_refuses_nodes_at_14(self):
-        text = self.yugen_fixture(rpc=14, version="6.25.0-beta7", branch="upgrade/pqready", ktag="v1.10.0-ycash.beta7", train_rpc=15)
-        self.assertTrue(any("rpcversion 14" in p for p in self.run_check(text)))
+        self.compared()
+        problems = self.run_check(self.beta7(rpc=14))
+        self.assertTrue(any(p.startswith("ycash6: ") and "rpcversion 14" in p for p in problems), problems)
+
+    def test_a_train_at_15_refuses_kogany_alone_at_14(self):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(kogany_yugen=14, kogany_yed=14, kogany_doc=14)),
+                         ["kogany: crates/kogany-rpc/src/yugen.rs says rpcversion 14, the train says 15",
+                          "kogany: crates/kogany-rpc/src/yed/mod.rs says rpcversion 14, the train says 15"])
+
+    def test_kogany_yed_behind_yugen_is_refused(self):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(kogany_yed=14)),
+                         ["kogany: crates/kogany-rpc/src/yed/mod.rs says rpcversion 14, the train says 15"])
+
+    def refuses_copy(self, message, **at):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(**at)), [message + " states rpcversion 14, the train says 15"])
+
+    def test_a_yecwallet_copy_one_behind_is_refused(self):
+        self.refuses_copy("yecwallet-dd: docs/yellowback-rpc-contract.json", wallet=14)
+
+    def test_a_lightwalletd_copy_one_behind_is_refused(self):
+        self.refuses_copy("lightwalletd-dd: testdata/yellowback/contract.json", lwd=14)
+
+    def test_a_kogany_copy_one_behind_is_refused(self):
+        self.refuses_copy("kogany: doc/yellowback-rpc-contract.json", kogany_doc=14)
+
+    def test_a_skipped_copy_is_refused(self):
+        # extract_spec.py exits 0 when it skips a tree.
+        text = self.beta7()
+        for name, copies in rt.YUGEN_SPEC_COPIES.items():
+            self.compared(name)
+            self.assertEqual(self.run_check(text), ["extract_spec.py --check-beta7 did not compare " +
+                                                    ", ".join("%s/%s" % (name, c) for c in copies)])
+        rt.spec_check = lambda *_: (True, "spec-check-beta7: no beta7 tree found; nothing checked")
+        self.assertTrue(self.run_check(text)[0].startswith("extract_spec.py --check-beta7 did not compare"))
+
+    def test_a_copy_that_differs_is_refused(self):
+        rt.spec_check = lambda *_: (False, "spec-check-beta7: STALE")
+        self.assertEqual(self.run_check(self.beta7()),
+                         ["the contract and spec copies differ from the workspace's (extract_spec.py --check-beta7)"])
+
+    def test_ycash_dd_is_read_at_its_pairing_tag(self):
+        # Untagged: the branch tip (at 14 here, refused). Tagged: the tag's commit, whatever the tip says.
+        self.compared()
+        text = self.beta7(dd=15)
+        repo = os.path.join(self.tmp, "src", "ycash-dd")
+        good = git(repo, "rev-parse", "HEAD")
+        with open(os.path.join(repo, "src/rpc/yellowback.cpp"), "w", encoding="utf-8") as fh:
+            fh.write("static const int YELLOWBACK_RPC_VERSION = 14;\n")
+        git(repo, "commit", "-q", "-am", "tip at 14")
+        problems = self.run_check(text)
+        self.assertEqual(len(problems), 1)
+        self.assertRegex(problems[0], r"^ycash-dd: src/rpc/yellowback\.cpp at [0-9a-f]{12} says rpcversion 14, the train says 15$")
+        git(repo, "tag", "-a", "vault-params/v6.25.0-beta7", "-m", "t", good)
+        self.assertEqual(self.run_check(text), [])
+        git(repo, "checkout", "-q", "-b", "side")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "side")
+        git(repo, "tag", "-f", "-a", "vault-params/v6.25.0-beta7", "-m", "t")
+        with self.assertRaisesRegex(rt.TrainError, "ycash-dd: tag vault-params/v6.25.0-beta7 names .* not on"):
+            self.run_check(text)
 
     def test_the_yugen_line_online_refuses_a_wrong_rpcversion_and_fork_rev(self):
         problems = self.run_check(self.yugen_fixture(rpc=12, fork_rev="9" * 40))
