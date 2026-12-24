@@ -296,8 +296,8 @@ default 0, and 11 the beta4 price feed, D-8/D-10: v2 coinbase price tags with a 
 key, fee payees keyed by payee script, `yed_gettag.version`/`payoutScheme`; clients accept 11, and
 beta3 (10) is not supported going forward, item 10 of the beta4 list; 12 and 13 are the Yugen line's (the Yugen RPCs,
 then free movement), and **14** is `upgrade/pqready`'s: the `pqcoinbase` object in `getblocktemplate` and
-`getcoinbasetemplatefor`, no `yed_*` shape change; on that branch every node line says 14 (PQ-D16: ycash6,
-kogany since its #78, ycash-dd since its #240) and clients accept 14,
+`getcoinbasetemplatefor`, no `yed_*` shape change (PQ-D16); **15** is 6.25.0-beta7's: `getblockchaininfo.pqfeatures`, no `yed_*` shape change;
+on that branch ycash6 (#253) and ycash-dd (#259) say 15, kogany says 14 until its beta7 base merges, and clients accept 15,
 contract steps `docs/plans/pqready/rpc-contract-delta.md`). The constant is `YELLOWBACK_RPC_VERSION` in
 `src/rpc/yellowback.cpp` on both C++ node lines and `YED_RPC_VERSION` in kogany's
 `crates/kogany-rpc/src/yed/mod.rs`; all three say 11 on `upgrade/vault` since the beta4
