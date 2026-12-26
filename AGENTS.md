@@ -30,7 +30,7 @@ yellowback-workspace/
 │   ├── lightwalletd/ READ-ONLY. yodl/lightwalletd (zcash/lightwalletd 0.4.6 + Ycash regex), master @ 187a26765e (no tag)
 │   ├── ycash6/      READ-ONLY. miodragpop/ycash, ycashd 6.20.0 (Zcash 6.x lineage), dev-rebase-6.20.0 @ 040894344b (no tag)
 │   ├── librustzcash6/ READ-ONLY. miodragpop/librustzcash, the patched librustzcash ref/ycash6's Cargo.toml pins, ycashd-v6.20.0 @ ec525fae82 (no tag)
-│   ├── zakura/      READ-ONLY. zakura-core/zakura, a Zcash full node in Rust (Zebra lineage), main @ b44ec121d (v1.8.0-rc1 lineage, 2026-11-02; first pinned at 2b062412c5)
+│   ├── zakura/      READ-ONLY. zakura-core/zakura, a Zcash full node in Rust (Zebra lineage), tag v1.8.9 (23b79deda5, re-pinned 2026-12-26 by sync-zakura-20261223; before b44ec121d, first pinned at 2b062412c5)
 │   ├── yolo/        READ-ONLY. yecdev/yolo, the Perl solo-pool stratum servers (stratumpool/stratumsolo/cenote), main @ c9c155c6 (no tag)
 │   └── inzyght/     READ-ONLY. miodragpop/inzyght, the Ycash block explorer (C++23, Drogon, PostgreSQL), main @ 17f505f273 (v1.0.9, no tag) — docs/mapping.md §25
 ├── ycash-dd/        WORKING FORK of the node.   branch `feature/yellowback-price-attest`, off `ycash-legacy`     (= v4.5.0)
@@ -39,7 +39,7 @@ yellowback-workspace/
 ├── lightwalletd-dd/ WORKING FORK of lightwalletd. branch `feature/yellowback-price-attest`, off `lightwalletd-legacy` (= 187a26765e)
 ├── ycash6/          WORKING FORK of the v6.20.0 node. branch `feature/yellowback`, off `ycash6-legacy` (= 040894344b) — the v6 port, see "Two node lines" below
 ├── librustzcash6/   WORKING FORK of the patched librustzcash. branch `feature/yellowback`, off `librustzcash6-legacy` (= ec525fae82)
-├── kogany/          WORKING FORK of Zakura, THE THIRD NODE LINE. branch `upgrade/pqready` (= the line being built; off `kogany-legacy` = b44ec121d); the overlay was ported on `vaults/kogany-compat` until the W9 gate (retired 2026-11-05), see "The third node line" below
+├── kogany/          WORKING FORK of Zakura, THE THIRD NODE LINE. branch `upgrade/pqready` (= the line being built; off `kogany-legacy` = 23b79deda5, v1.8.9); the overlay was ported on `vaults/kogany-compat` until the W9 gate (retired 2026-11-05), see "The third node line" below
 ├── zakura-common-ycash/ WORKING FORK of zakura-core/common (the common fork, kogany plan K-2): the zakura-* librustzcash crates and
 │                    zakura-zcash-script behind kogany's `[patch.crates-io]`. branch `upgrade/pqready`, off `zakura-common-ycash-legacy`
 │                    (= the W0-b base commit, repos.yaml); kogany work on `upgrade/pqready` (`vaults/kogany-compat` retired 2026-11-05)
@@ -123,10 +123,11 @@ a separate repo, not a GitHub fork, because `boyfromcave/librustzcash` is alread
 
 **The third node line: `kogany`** (lead architect, 2026-11-01). `kogany` is the Ycash developers' GitHub fork of
 Zakura (`ref/zakura`: zakura-core's consensus-compatible Zcash full node in Rust, forked from
-Zebra), pinned at zakura `main` @ `b44ec121d` (v1.8.0-rc1 lineage, 2026-11-02). The
+Zebra), pinned at zakura tag `v1.8.9` (`23b79deda5`) since the upstream sync `sync-zakura-20261223`
+(beta7 ZS-8b, ZS-11; kogany `doc/sync-zakura-20261223.md`), before that at `main` @ `b44ec121d`. The
 fork was taken at `2b062412c5` (past v1.7.0; the lead architect's choice, 2026-11-01); the
 pin moved to `b44ec121d` with the upstream sync `sync-zakura-20261102` (kogany plan §4.2 rule 7), which
-merged `2b062412c5..b44ec121d` (20 commits) into the then integration branch `vaults/kogany-compat`. `kogany-legacy` is that pin
+merged `2b062412c5..b44ec121d` (20 commits) into the then integration branch `vaults/kogany-compat`. `kogany-legacy` is the current pin
 (**never commit to it**; only the rule-1 re-pin moves it) and `upgrade/vault` was cut from the first
 pin; the overlay was ported on `vaults/kogany-compat` and reached `upgrade/vault` with the W9 wave-gate
 merge (kogany#1, #4), so `make diff` (which reads `upgrade/vault`) shows it; new work lands on `upgrade/vault` (rule 2). It is a third codebase lineage
@@ -418,6 +419,8 @@ never as `Claude <noreply@anthropic.com>`. If a tool appends a footer anyway, ed
 right after posting. When merging a PR, write the merge commit's title and message yourself: a
 squash merge otherwise copies the branch's commit trailers into it. PR bodies never mention
 attribution at all (no checklist item about it): the rule is simply followed.
+The one exception is an upstream merge (an upstream sync into kogany or the common fork): its
+history keeps upstream's own commit messages as upstream wrote them; our own commits in it carry none.
 
 ## Useful commands
 
