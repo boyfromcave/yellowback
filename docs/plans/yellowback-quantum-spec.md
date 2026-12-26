@@ -33,6 +33,7 @@ token outputs once `pqFalconActive`) is a new consensus rule and goes through th
   holding the signature, spent by a ~41 B input: 1 verify per input), the same class as legacy bare `OP_CHECKSIG`
   outputs, whose spends Ycash has never charged; its creation costs ~9 KB of earlier block space per verify and is
   miner-only (non-standard). Given up: PQ k-of-n in one script, e.g. a PQ 2-of-2 or a PQ x402 channel (a later upgrade can lift the cap).
+  **Amended (beta7, Falcon multisig):** the cap stands; the same counter also counts `OP_CHECKPQMULTISIG` (0xc3), so a script executes one `OP_CHECKPQSIG` or one `OP_CHECKPQMULTISIG`, not both (ycash6 `src/script/interpreter.cpp:1087`, `:1175`).
   Re-review A (2026-10-10): residual bound **≤ 2 PQ verifies per input** (one in a non-push-only scriptSig, one in
   the scriptPubKey; P2SH: 1); staged outputs ≈48k verifies per 2 MB block (measured: 48,000 in 1.97 MB; 18.2 s at -par=1, 8.0 s connect at default -par; ≈ 383 MB undo and ≈ 1.2 GB peak RSS per node), the legacy CHECKSIG-at-spend order by count — by time ≈ 18× a legacy single-CHECKSIG staged block, ≈ 1.7× a full Sapling z→z block, 3.6× below the legacy multi-CHECKSIG staged block consensus already admits (ycash-dd doc/yellowback-pq-dos.md).
 - **R-B2:** `AreInputsStandard`'s P2SH redeem-script check counts the PQ policy sigops toward `MAX_P2SH_SIGOPS`, so a
@@ -400,6 +401,36 @@ has a height. Value pools: part of `transparent_pq`, with its own row in `pq_by_
 **Vectors** (master in ycash6 `src/test/data/`, format and generator in `contrib/bonsai-vectors/`): `pq_bonsai_kat.json`, the library's own
 36 cases, and `pq_bonsai_vectors.json` (format `ycash-pq-bonsai-vectors-1`): seeds to addresses, accepted and refused spends with their
 error text, refused addresses. Signing is deterministic: a signer reproduces the signature bytes.
+
+### 2.1b Shared signatures (beta7)
+
+Contract: `docs/plans/beta7/sections/shared-signatures.md` §2 (frozen by SS-0); this part copies its rules. ycash6, ycash-dd
+and kogany. Consensus from PQREADY, no new script flag; relay and wallets from `nPQFeaturesUseHeight` (`H_U`).
+
+- **PQ coin**: scriptPubKey exactly `0x20 <keyHash:32> OP_n 0xc2`, `n` in `pq::IsPlainScheme` (`{1, 2, 3}`), activity not asked.
+  An empty scriptSig is length 0; `OP_0` is not empty.
+- **Group**: v4 Sapling or Yugen version group, not coinbase, all spent coins known. For each scriptPubKey `S` spent
+  by an input with an empty scriptSig, `M(S)` = all inputs spending exactly `S`. Valid if its lowest-index input (LEADER) has a
+  non-empty scriptSig and all others (MEMBERs) are empty; else malformed. At least two inputs; one group per address; other
+  inputs may be mixed in; values and sequences may differ.
+- **Marker**: the LEADER's hash type byte is `SIGHASH_PQ_SHARED = 0x11`, compared as a whole byte. The scriptSig layout is unchanged.
+- **Message**: `BLAKE2b-256("YcashPQShare" ‖ LE32(branchId), preimage)`: the ZIP-243 header, version group, hashPrevouts,
+  **hashSpentCoins** (`"YcashPQSpentCoin"` over `LE64(value) ‖ CompactSize ‖ scriptPubKey` of every input), hashSequence,
+  hashOutputs, the shielded hashes, nLockTime, nExpiryHeight, valueBalance, hashYugen (Yugen group only), `11 00 00 00`,
+  `0x23 ‖ S`. 288 bytes, 320 with hashYugen. No SINGLE, NONE or ANYONECANPAY form.
+- **Verdict** (with `SCRIPT_VERIFY_PQ`): MEMBER valid when its group is; an empty scriptSig on a PQ coin without a role fails
+  `SCRIPT_ERR_PQ_SHARED`; LEADER: push-only, the ordinary `OP_CHECKPQSIG` rules, last byte `0x11`, verified over the shared
+  digest, else `SCRIPT_ERR_EVAL_FALSE`. A caller checks every input. Without the flag: `SCRIPT_ERR_BAD_OPCODE`, as before.
+- **Old blocks**: an empty scriptSig on a PQ coin was always invalid, so no accepted block holds one; `0x11` selects nothing outside a LEADER.
+- **Policy**: MEMBER standard; LEADER as any PQ spend; `GetPQSigOpCount` 20 for the LEADER, 0 per MEMBER; no fee rule or
+  limit changes. Before `H_U` the mempool refuses a group (`pq-shared-signature-not-yet`); blocks are never affected.
+- **Schemes**: Bonsai (scheme 3) may share (lead architect, 2026-12-26); Bonsai has a height on the fast testnet only (§2.1a).
+  Multisig coins (`OP_CHECKPQMULTISIG`) are never in a group. A Yugen bundle deposit does not share.
+- **RPC**: `getblockchaininfo.pqfeatures.sharedsignatures` `{height, useheight, nextblock}`, rpcversion 15. Clients share only
+  when `nextblock` is true.
+
+Code: ycash6 `src/script/pqshared.h:24`, `src/script/pqshared.cpp:72`, `:95`, `src/script/interpreter.cpp:1725`; kogany
+`crates/zakura-script/src/pq_shared.rs:25`, `:62`; crosswalk `docs/mapping.md` §26.
 
 ### 2.2 Integration points
 
