@@ -1048,7 +1048,10 @@ more than 25 % stops for a findings row and a coordinator decision before it mer
      profile wraps on overflow, `ref/zakura/Cargo.toml:195-210,302-336`).
 7. **Upstream sync ("rebase onto Zakura main").** kogany stays rebaseable onto Zakura main by
    *merging* upstream into `upgrade/vault`, never by rewriting published history.
-   - **When:** at every wave boundary, and at least monthly. A Zakura release that bumps the
+   - **When:** one sync per release line (beta7 ruling); the target is an upstream **release**
+     tag, not `main`. Triage starts from the ledger `qa/UPSTREAM_DECISIONS.md`. Before NU8 code
+     may enter: the row layout (P-15), the flag and opcode collisions checked, and a decision on
+     the state format. A Zakura release that bumps the
      `zakura-*` crates forces a sync of the common fork first (re-port of the ~250–1,300 fork lines).
    - **Who:** one agent per sync, chunk `sync-zakura-<date>`, in a worktree. The coordinator
      merges after review.
@@ -1461,6 +1464,7 @@ process or environment finding, or a defect with no kogany-side trap. Commits ar
 | KF-113 | 2026-11-12 | beta2, yewd and web | The YED receive address, the browser claim, the claimable-vault list and `z_validateaddress` for post-quantum addresses differed from ycashd | **Merged** (yew #31): the receive address is the Falcon holder, a browser claim completes, only claimable vaults are listed, and `z_validateaddress` answers for post-quantum addresses | yew `4cd8b09` | none |
 | KF-114 | 2026-11-12 | beta2, release | yew had no beta2 release notes | **Merged** (yew #33) | yew `5bea430` | none |
 | KF-115 | 2026-11-12 | beta2, C++ test harness (the parity legs run it) | ycashd writes `debug.log` through a non-blocking writer. A test that reads the file once, right after an RPC, can miss a line the node has already logged (ycash6 #109 CI, `yellowback_mempool_limits.py:303`) | **Open**: ycash6 #109 / ycash-dd #178 make the shared helper wait up to 30 s for a positive line, and let the writer drain for 2 s before a negative check | — | §19 "Beta2 run" (debug.log row) |
+| KF-116 | 2026-12-26 | beta7 ZS-11, re-pin after `sync-zakura-20261223` | `ref/zakura`, `kogany-legacy` and `qa/UPSTREAM_PIN` still named `b44ec121d`, the common baseline `bdbca121` | **Re-pinned**: `ref/zakura` and `kogany-legacy` at `v1.8.9` (`23b79deda5`), `zakura-common-ycash-legacy` at 5.4.0 (`084ce07f`); `kogany-baseline` stays at `7924d1627`; rule 7 now one sync per release line | workspace `zs/repin` | §24 |
 
 **Shared-workspace hygiene (2026-11-02).** Up to ten agents share one machine, one scratchpad and
 one Cargo target directory for the upstream crates; three lessons came from it.
