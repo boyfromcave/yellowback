@@ -113,7 +113,7 @@ Rejected `spends`: Bonsai flag off; PQREADY flag off; key of another scheme; one
 | Pay to, spend from, change | yes, from `H_U` | §4.2 |
 | Shared signature for several coins | yes. Nothing special: the group rule covers schemes 1 to 3 | 00-integration.md §3 |
 | Coinbase payout | yes, from `H_U` in our templates. It is a post-quantum address, so step 2 is met | `IsPQCoinbaseScript` with the height (§5, R2) |
-| Prover payout of a Yugen bundle | yes, same rule and same wait | `src/yugen/state.cpp:585-609` |
+| Prover payout of a Yugen bundle | **no** (lead architect, 2026-12-26; beta8 item) | The bundle proof's payee table takes P2SH, P2PKH and schemes 1 and 2 only, so a payout to a Bonsai address is refused with `bad-yugen-bundle-proof`. Not widened: Yugen is not touched in beta7. BZ-6 asserts the refusal (`qa/rpc-tests/pq_bonsai_yugen.py`) |
 | **Deposit inside a Yugen bundle** | **no** | `DepositScriptOk` accepts schemes 1 and 2 only, byte for byte (`src/primitives/yugen.h:224-229`). It is consensus. Not widened: Yugen is not touched in beta7 |
 | Deposit by a Yugen leaf | expected to work: it is an ordinary input of a v4 transaction, checked by the ordinary script path. UNVERIFIED until BZ-6 tests it | |
 | Falcon multisig | no: only scheme 2 | MS §3.3 step 3 |
@@ -257,7 +257,7 @@ The YEW core is CL-11, YecWallet CL-5, the servers and readers CL-22 and CL-23a 
 - Steps:
   1. ycashd and koganyd on one regtest chain across the height. Each mines Bonsai spends that the other accepts.
   2. ycash-dd on the same chain: it follows to the first Bonsai spend and refuses that block with `OP_CHECKPQSIG scheme unknown or not active`.
-  3. Uses, with the shielding rule on: a coinbase payout and its spend, a prover payout, a **leaf** deposit into Yugen, a bundled deposit (must fail), a shared group of 10.
+  3. Uses, with the shielding rule on: a coinbase payout and its spend, a prover payout to a Bonsai address (must fail), a **leaf** deposit into Yugen, a bundled deposit (must fail), a shared group of 10.
   3a. **Update in place** (`pq_bonsai_update.py`): a 6.25.0-beta6 ycashd and a beta6 koganyd mine a block with an output `20 <32> 53 c2`; both are updated on the same directories; the output is spent; both restart; balances and pools equal those of a node synced from genesis.
   3b. A **leaf** deposit of an ordinary matured coinbase coin of scheme 1 and of scheme 2, with the shielding rule on: today's behaviour is recorded and stays the same.
   4. A soak of random spends of all three schemes.
