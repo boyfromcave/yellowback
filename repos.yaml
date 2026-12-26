@@ -69,8 +69,8 @@ ref/librustzcash6:
 ref/zakura:
   role: reference
   url: https://github.com/zakura-core/zakura.git
-  branch: main               # main @ b44ec121d, v1.8.0-rc1 lineage, 2026-11-02 (re-pinned from 2b062412c5, the commit kogany was forked at, by the sync-zakura-20261102 upstream sync)
-  commit: b44ec121d
+  tag: v1.8.9                # re-pinned 2026-12-26 after the sync-zakura-20261223 upstream sync (before: main @ b44ec121d; first pinned at 2b062412c5)
+  commit: 23b79deda5
   what: Zakura, a consensus-compatible Zcash full node in Rust (forked from Zebra), pristine baseline for kogany
 
 ref/lightwalletd:
@@ -131,7 +131,7 @@ kogany:
   upstream: https://github.com/zakura-core/zakura.git
   branch: upgrade/pqready     # the PQREADY line (beta6); upgrade/yugen and upgrade/vault are earlier lines kept as records
   base: kogany-legacy
-  base-commit: b44ec121d     # = ref/zakura pin (main @ b44ec121d, v1.8.0-rc1 lineage, 2026-11-02)
+  base-commit: 23b79deda5    # = ref/zakura pin (tag v1.8.9, sync-zakura-20261223)
   what: working fork of Zakura, the third node line (Rust, Zebra lineage): the Yellowback overlay is ported onto it on vaults/kogany-compat, which merged the Zakura upstream range 2b062412c5..b44ec121d on 2026-11-02
 
 # The common fork (kogany plan K-2, O2): one feature-gated (`ycash`) fork of zakura-core/common,
@@ -146,7 +146,7 @@ zakura-common-ycash:
   upstream: https://github.com/zakura-core/common.git
   branch: upgrade/pqready     # the PQREADY line (beta6); upgrade/yugen and upgrade/vault are earlier lines kept as records
   base: zakura-common-ycash-legacy
-  base-commit: bdbca121628d # zakura-core/common "prepare Common 5.0.0-rc.2" (#661): reproduces every crates.io crate kogany locks file for file (W0-b)
+  base-commit: 084ce07f5488 # zakura-core/common 5.4.0 (sync-zakura-20261223; was bdbca121628d, 5.0.0-rc.2, W0-b)
   what: working fork of zakura-core/common (the zakura-* librustzcash crates and zakura-zcash-script) behind kogany's [patch.crates-io]; with the `ycash` feature off the crates are upstream's
 
 yew:
