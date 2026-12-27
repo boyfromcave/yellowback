@@ -34,6 +34,7 @@ def load(name, file):
 crossline = load("crossline", "rc-crossline.py")
 rc_record = load("rc_record", "rc-record.py")
 rc_suites = load("rc_suites", "rc-suites.py")
+rc_tips = load("rc_tips", "rc-tips.py")
 
 # The shape of ycash6's yellowback-tests.yml that rc-suites.py reads (its top-level env block).
 WORKFLOW = """name: yellowback tests
@@ -428,6 +429,39 @@ class Record(unittest.TestCase):
         self.assertEqual(rec["node_suites_binary"]["1-node-suites-package"], "package")
         self.assertEqual(rec["node_suites_binary"]["1-node-suites-ci-build"], "ci-build")
         self.assertFalse(rc_record.record({k: v for k, v in env.items() if k != "R_CEREMONY"}, pins)["qualified"])
+
+
+class Tips(unittest.TestCase):
+    """qualify/rc-tips.py's readers (no network): versions, client windows, upper gates, the previous train."""
+
+    def test_clientversion_stages(self):
+        head = "#define CLIENT_VERSION_MAJOR 6\n#define CLIENT_VERSION_MINOR 25\n#define CLIENT_VERSION_REVISION 0\n"
+        for build, want in ((5, "6.25.0-beta6"), (6, "6.25.0-beta7"), (25, "6.25.0-rc1"), (50, "6.25.0"), (51, "6.25.0-1")):
+            self.assertEqual(rc_tips.decode_version(head + "#define CLIENT_VERSION_BUILD %d\n" % build), want)
+        self.assertIsNone(rc_tips.decode_version(head))
+
+    def test_client_windows(self):
+        self.assertEqual(rc_tips.window("lightwalletd-dd", "const KnownRPCVersion = 15\n\nconst MinRPCVersion = 9\n"), (9, 15))
+        self.assertEqual(rc_tips.window("yecwallet-dd", "constexpr int RPC_VERSION = 14;\nconstexpr int MIN_RPC_VERSION = 9;   // x\n"), (9, 14))
+        self.assertEqual(rc_tips.window("yew", "pub const KNOWN_RPCVERSION: i64 = 15;\npub const MIN_RPCVERSION: i64 = 9;\n"), (9, 15))
+        self.assertIsNone(rc_tips.window("yew", "pub const KNOWN_RPCVERSION: i64 = 15;\n"))
+        self.assertEqual(rc_tips.modelled("pub const MODELLED_RPC_VERSIONS: [u32; 3] = [13, 14, 15];"), [13, 14, 15])
+
+    def test_upper_gates(self):
+        lower = [("a.ts", "if (info.rpcversion < FEES_RPC_VERSION) return undefined;\n// rpcversion >= 9 in a comment\n")]
+        self.assertEqual(rc_tips.upper_gates(lower), [])
+        upper = [("b.rs", "if info.rpcversion > 14 { bail!() }\n"), ("c.go", "const KnownRPCVersion = 15\n")]
+        self.assertEqual([h.split(":")[0] for h in rc_tips.upper_gates(upper)], ["b.rs", "c.go"])
+
+    def test_crate_rev_is_one_rev(self):
+        one = 'a = { git = "https://github.com/boyfromcave/librustzcash6", rev = "abc1" }\n' * 2
+        self.assertEqual(rc_tips.crate_rev(one, "boyfromcave/librustzcash6"), "abc1")
+        two = one + 'b = { git = "https://github.com/boyfromcave/librustzcash6.git", rev = "abc2" }\n'
+        self.assertIsNone(rc_tips.crate_rev(two, "boyfromcave/librustzcash6"))
+
+    def test_previous_train_is_the_newest_filled_one(self):
+        self.assertEqual(rc_tips.previous_train("6.25.0-beta7")["release"]["version"], "6.25.0-beta6")
+        self.assertEqual(rc_tips.previous_train("6.25.0-beta6")["release"]["version"], "6.24.1-beta6")
 
 
 if __name__ == "__main__":

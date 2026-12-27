@@ -21,6 +21,7 @@ qualification; process requirement P-1 of the beta3 run moved it here, beta3 pla
 | `rc-crossline.py` | Step 3: ycash-dd (and optionally kogany) nodes on a running ycash6 devnet; block, vault-state and YED-state hashes compared every 100 blocks |
 | `rc-suites.py` | Step 1 against the package: the node's own functional lists and shards, read from ycash6's `yellowback-tests.yml` at the train's commit, and its `tests_config.ini` |
 | `rc-record.py` | Step 1's CI-build evidence check (with the client pins) and the run's record (`rc-qualify.json`) |
+| `rc-tips.py` | Before the cut: the train skeleton filled from the branch tips and checked online, plus the version files, both release guards and every client's rpcversion window, at the tips and at the previous train (`--bundler-image` required; record: `docs/plans/beta7/evidence/tr11-rc-tips.md`) |
 | `test_rc_qualify.py` | The harness's self-tests: no node, stub binaries, the real train files |
 | [`../.github/workflows/rc-qualify.yml`](../.github/workflows/rc-qualify.yml) | The workflow: `workflow_dispatch` only, input `train` |
 
