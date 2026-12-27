@@ -1,0 +1,47 @@
+# The 6.25.0-beta7 train of the PQREADY line (docs/plans/beta7/beta7-plan.md): shared signatures, Falcon multisig,
+# Bonsai and the Sapling no-deposit rename on ycash6 and kogany, rpcversion 15. A SKELETON: every `placeholder` is
+# filled in at the release cut (docs/plans/beta7/sections/test-and-release.md), and `pins` refuses it until then.
+release:
+  version: 6.25.0-beta7
+  rpcversion: 15           # getblockchaininfo.pqfeatures; no yed_* shape change
+  workspace: placeholder   # the workspace upgrade/pqready commit the pins are taken at
+testnet:
+  fast-vault-height: 510400       # testnet-yb-fast's UPGRADE_VAULT height, unchanged
+  fast-set-id: none               # no fast attestor set ceremony in this release
+  slow-vault-height: none
+  slow-set-id: none
+  fast-pq-step1-height: 527008    # unchanged since 6.25.0-beta6 (nPQCoinbaseHeight)
+  fast-pq-step2-height: 535072    # unchanged (nPQCoinbaseOnlyHeight)
+  fast-sapling-nd-height: 536224  # Sapling no-deposit W, unchanged (called withdraw-only up to 6.25.0-beta6)
+  fast-pq-use-height: placeholder # nPQFeaturesUseHeight of testnet-yb-fast, set at the cut (R12: above 536224)
+  fast-peer-minimum: 270400       # nPQFeaturesProtocolVersion, asked of peers from the use height
+  bundle-height: none
+ycash6:
+  commit: placeholder
+  tag: v6.25.0-beta7
+librustzcash6:
+  commit: placeholder
+lightwalletd-dd:
+  commit: placeholder
+yecwallet-dd:
+  commit: placeholder
+yew:
+  commit: placeholder
+yolo:
+  commit: placeholder
+chain-viz:
+  commit: placeholder
+x402-ycash:
+  commit: placeholder
+hawkeye:
+  commit: placeholder
+wyec:
+  commit: placeholder
+kogany:
+  commit: placeholder
+  tag: v1.9.0-ycash.beta7
+zakura-common-ycash:
+  commit: placeholder
+yugen-bundler:
+  commit: placeholder
+  image: placeholder              # the deployed bundler image, name@sha256:<digest>
