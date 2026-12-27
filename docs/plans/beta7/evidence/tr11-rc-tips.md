@@ -101,3 +101,45 @@ ok   hawkeye cef190351a4e: no upper rpcversion gate under crates/ (accepts 15)
 ok   yolo d5c44680cbf4: no upper rpcversion gate under src/ (accepts 15)
 deploy order: lightwalletd-dd, yecwallet-dd, yew at the 6.25.0-beta6 train refuse rpcversion 15; update them before (or with) the node
 ```
+
+# TR-11 legs: clients, pool and devnet (2026-12-27)
+
+Every binary was built for this run in its own tree. Commits below; `--version` of each node was recorded.
+
+| Binary | Commit | `--version` / source |
+|---|---|---|
+| ycashd 6.25.0 (beta7 line) | ycash6 upgrade/pqready `5433b023a` (+ the two walk-script commits of ycash6 #297, no `src/` change) | `v6.25.0-beta6-6bb9eb279`; rpcversion 15. The version string is TR-12's bump |
+| ycashd (the first walk, and the yolo and kogany legs) | ycash6 `cb10a3536` | `v6.25.0-beta6-cb10a3536` |
+| koganyd (beta7 line) | kogany upgrade/pqready `2dc4f38ca`, release, `default-release-binaries ycash yugen` | `1.9.0-ycash.beta6+kogany.905.g2dc4f38ca299`; rpcversion 15 |
+| koganyd beta6 | the v1.9.0-ycash.beta6 release asset (macOS aarch64, SHA256SUMS checked) | `1.9.0-ycash.beta6+kogany.gff4bff8bcc71`; rpcversion 14 |
+| yewd | yew `9ddc3d600` | built from the tree |
+| lightwalletd-dd | tip `0ae6a6a0`; the beta6 train pin `562c5bfc` | |
+| chain-viz | tip `703c1ed3`; the beta6 train pin `700951a6` | |
+| yolo | tip `d5c44680` | |
+
+## Results per leg
+
+| Leg | Clients × node | Result |
+|---|---|---|
+| Devnet walk (`rc-qualify.sh walk`) | chain-viz, lightwalletd-dd (fork and baseline) and yolo at their tips × ycashd `5433b023a` | PASS: "WALK PASSED in 965 s at height 619", 272 checks. Needs ycash6 #297 |
+| Devnet walk (`yellowback_devnet_upgrade.py`) | ycashd `cb10a3536` | Without the fix: FAIL in the `clients` step, because the walk's rpcversion ladder had no row for 15. With ycash6 #297: PASS (1393 s) |
+| Walk cancel step (the ycash-dd flake) | both walks above | PASS: node 7's agent is stopped over the claim, and the log reads "a member co-signs the cancel (nodes refused: none)". ycash6 #297 and ycash-dd #281; ycash-dd was not run |
+| YEW devnet suites (`rc-qualify.sh yew`) | yew `9ddc3d600` (core, as the web wallet, app and yewd use it) × ycashd `5433b023a` | PASS: w1, w2, w4, falcon, pqaddr |
+| x402 (`rc-qualify.sh x402`, `npm run test:devnet`) | x402-ycash `b6c0211d` × ycashd `5433b023a` | PASS: three devnet runs, 58 + 8 + 20 tests pass, the rest skipped by the suites themselves |
+| kogany client legs, lightwalletd-dd | tip × koganyd tip | PASS, 8 of 8 |
+| kogany client legs, lightwalletd-dd | beta6 pin × koganyd tip | Named refusal, as expected: "node speaks yed rpcversion 15, this server knows 9 to 14". The Yellowback service is not started; GetLightdInfo and lwdinfo still work (6 of 8) |
+| kogany client legs, lightwalletd-dd | tip and beta6 pin × koganyd beta6 | PASS: lightwalletd's log reads "Yellowback service started (node rpcversion 14)", and not-live is 4 of 4. The harness cannot grade this live scenario: it expects rpcversion 15 (`LWD_STARTED`) and reports a stale "No such file" error instead of the mismatch. That is a harness defect, not a client one |
+| kogany client legs, chain-viz | tip and beta6 pin × koganyd tip and beta6 | PASS: 10 of 10 in all four cases |
+| kogany CI client legs (nightly) | `upgrade/vault` pins × koganyd tip, run 52014360394 | FAIL, hidden because the leg is report-only: lightwalletd `56660e56` refuses rpcversion 15. kogany #126 moves the pins to the tips |
+| Pool, `regtest_pq` | yolo tip × ycashd `cb10a3536` | PASS: FN-DSA and SLH-DSA miners are paid across step 1 and step 2; transparent and Sapling usernames are refused at step 2 |
+| Pool, kogany mode (`regtest`) | yolo tip × koganyd tip | PASS |
+| Pool, `regtest_pairs` | yolo tip × ycashd `cb10a3536` | FAIL, test only: `paired_jobs_pay_each_miner_in_full` asserts the exact key set of `getcoinbasetemplatefor`, and ycash6 also returns `pqcoinbase`, `yugenrun` and `yugenwithheld`. The pool itself reads the answer with serde and ignores extra keys |
+| Pool, Bonsai payout and multisig refusal | yolo tip | Unit tests only (vectors of ycash6 55f5f42b8, `bonsai_results.rs`, `multisig_refusal` with its text). No regtest block paid to a Bonsai miner, and no pool-mined block with shared spends of pool rewards |
+| YecWallet (CL-24 list) | | Not run here; covered by the CL-24 run of yecwallet-dd #47 ("ALL PASSED"). That run used ycashd `cb10a3536`, koganyd `ea333dac` (a side branch, not the tip), yewd `a52039a` (not the tip) and YecWallet `b7/cl24-fix` `1686eef` |
+| Yugen batch on the newest bundler | | Not run. The newest bundler is `31217c51` (the deployed d908f1b8, unchanged since 6.25.0-beta6). A batch needs beta7 nodes on the fast testnet (after TR-13) and rented provers, which is the lead's spend |
+| beta6 clients × beta6 ycashd, beta7 clients × beta6 ycashd | | Not run on ycashd. The windows above show it: every tip client accepts 14, and the beta6 clients accept 9 to 14 |
+| faucet, explorer | | Not run: the explorer is not a gate (ruling 2026-12-26); the faucet has no harness in the train |
+
+## Deploy order
+
+lightwalletd-dd, yecwallet-dd and yew at their 6.25.0-beta6 pins refuse rpcversion 15 with a named error, so these clients are updated before the nodes. On the fast testnet `yed_*` is not registered (no YED attestor set), so a beta6 lightwalletd there takes the "service not started (-32601)" path instead of the refusal. The TR-13 runbook in ycash-ops #125 (`docs/runbooks/beta7-rollout.md` step 2, "Clients first") already orders the lightwallet and web-wallet layers before the node layers (step 3). YecWallet is a desktop download, so the release notes have to say it.
