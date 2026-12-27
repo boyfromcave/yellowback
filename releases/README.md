@@ -72,7 +72,7 @@ compiled parameters.
 `fast-peer-minimum`, the peer protocol version asked from it (`nPQFeaturesProtocolVersion`); each a number or `none`,
 set together. `check --online` compares both with what ycash6's `qa/yellowback-vault-params.py extract` and kogany's
 `qa/kogany_vault_params.py` read at the train's commits, and the use height with yew's testnet row in
-`core/src/params.rs` (`pq_first_use_height`); a difference is refused. `yugen-bundler` may name `image:`, the bundler
+`core/src/params.rs` (`pq_first_use_height`); a difference is refused. `yugen-bundler` must name `image:`, the bundler
 image as `[name@]sha256:<64 hex>`.
 
 A train may be written ahead as a **skeleton**: any value but

@@ -27,7 +27,7 @@ Testnet plan §5.4. One file per release, releases/v<version>.yaml, in the flat 
                   one is named fast-sapling-wo-height). After 6.25.0-beta6 also
                   fast-pq-use-height and fast-peer-minimum (testnet-yb-fast's first-use height of the
                   post-quantum features and the peer version asked from it; a number or `none`, together)
-  <component>:    commit (40 hex); yugen-bundler after 6.25.0-beta6 optionally image ([name@]sha256:<64 hex>);
+  <component>:    commit (40 hex); yugen-bundler after 6.25.0-beta6 also image ([name@]sha256:<64 hex>);
                   for ycash6 / ycash-dd also tag (v<version> /
                   vault-params/v<version>). Components: every repository of repos.yaml that a release
                   is qualified with (COMPONENTS below); each must be present.
@@ -117,7 +117,7 @@ SAPLING_W_KEY_OLD_LAST = "6.25.0-beta6"
 # from it (nPQFeaturesProtocolVersion; kogany PQ_FEATURES_PROTOCOL_VERSION_FAST). Each a number or `none`, the minimum
 # only with the height. check --online compares both with the nodes' params tools and yew's height table.
 PQ_FEATURES_KEYS = ("fast-pq-use-height", "fast-peer-minimum")
-# The optional bundler image (the ruling of 2026-12-15: the train names it), from the same release on.
+# The bundler image, required (the ruling of 2026-12-15: the train names it), from the same release on.
 BUNDLER_IMAGE = re.compile(r"^(?:[a-z0-9][a-z0-9./_-]*(?::[A-Za-z0-9_.-]+)?@)?sha256:[0-9a-f]{64}$")
 YCASH6_PARAMS_TOOL = "qa/yellowback-vault-params.py"
 KOGANY_PARAMS_TOOL, KOGANY_PARAMS_SOURCE = "qa/kogany_vault_params.py", "crates/zakura-chain/src/parameters/ycash.rs"
@@ -197,7 +197,7 @@ def pqready_testnet(version):
 
 
 def features_line(train):
-    """True for a train after 6.25.0-beta6 (the post-quantum features' testnet keys, the optional bundler image)."""
+    """True for a train after 6.25.0-beta6 (the post-quantum features' testnet keys, the required bundler image)."""
     v = (train.get("release") or {}).get("version") or ""
     return pqready_line(train) and version_order(v) > version_order(SAPLING_W_KEY_OLD_LAST)
 
@@ -285,12 +285,13 @@ def validate(train, filename=None):
             problems.append("missing component %s" % name)
             continue
         want = {"commit", "tag"} if name in TAGGED or name in YUGEN_TAGGED else {"commit"}
-        optional = {"image"} if name == "yugen-bundler" and features_line(train) else set()
+        if name == "yugen-bundler" and features_line(train):
+            want = want | {"image"}   # required after 6.25.0-beta6 (the ruling of 2026-12-15)
         for key in sorted(want - set(got)):
             problems.append("missing %s.%s" % (name, key))
-        if "image" in optional and got.get("image") is not None and not BUNDLER_IMAGE.match(got["image"]):
+        if "image" in want and got.get("image") is not None and not BUNDLER_IMAGE.match(got["image"]):
             problems.append("yugen-bundler.image is not an image with a sha256 digest: %r" % got["image"])
-        for key in sorted(set(got) - want - optional):
+        for key in sorted(set(got) - want):
             problems.append("unknown field %s.%s" % (name, key))
         if got.get("commit") is not None and not HEX40.match(got["commit"]):
             problems.append("%s.commit is not a full 40-hex commit: %r" % (name, got["commit"]))

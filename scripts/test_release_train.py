@@ -16,6 +16,8 @@ rt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rt)
 
 ATT = "ab" * 32
+IMAGE = "ghcr.io/x/yugen-bundler@sha256:" + "cd" * 32
+IMAGE_LINE = "  image: %s\n" % IMAGE
 
 
 def train_text(version="6.22.0-rc1", commits=None, extra="", rpcversion=8, **net):
@@ -105,7 +107,7 @@ class Shape(unittest.TestCase):
         text = train_text(version=version, rpcversion=13, **net)
         text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % ("2" * 40, version), "")
         return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
-            "3" * 40, kogany_tag, "4" * 40, "5" * 40)
+            "3" * 40, kogany_tag, "4" * 40, "5" * 40) + (IMAGE_LINE if rt.features_line({"release": {"version": version}}) else "")
 
     def test_the_yugen_line(self):
         name = "v6.24.0-beta6.yaml"
@@ -202,14 +204,12 @@ class Shape(unittest.TestCase):
         self.assertIn("testnet.fast-pq-use-height and testnet.fast-peer-minimum are set together or not at all",
                       self.check(b7(fast_peer_minimum="none"), name))
         self.assertIn("testnet.fast-peer-minimum is not a number or none: 'x'", self.check(b7(fast_peer_minimum="x"), name))
-        image = "ghcr.io/x/yugen-bundler@sha256:" + "ab" * 32
-        with_image = b7().replace("yugen-bundler:\n  commit: %s\n" % ("5" * 40), "yugen-bundler:\n  commit: %s\n  image: %s\n" % ("5" * 40, image))
-        self.assertEqual(self.check(with_image, name), [])
-        self.assertIn("TRAIN_YUGEN_BUNDLER_IMAGE=" + image, rt.pins(rt.parse_flat(with_image, "x")))
+        self.assertIn("TRAIN_YUGEN_BUNDLER_IMAGE=" + IMAGE, rt.pins(rt.parse_flat(b7(), "x")))
+        self.assertIn("missing yugen-bundler.image", self.check(b7().replace(IMAGE_LINE, ""), name))
         self.assertIn("yugen-bundler.image is not an image with a sha256 digest: 'latest'",
-                      self.check(with_image.replace(image, "latest"), name))
-        b6 = self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6")
-        b6 = b6.replace("yugen-bundler:\n  commit: %s\n" % ("5" * 40), "yugen-bundler:\n  commit: %s\n  image: %s\n" % ("5" * 40, image))
+                      self.check(b7().replace(IMAGE, "latest"), name))
+        self.assertEqual(self.check(b7().replace(IMAGE, "sha256:" + "cd" * 32), name), [])
+        b6 = self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6") + IMAGE_LINE
         self.assertIn("unknown field yugen-bundler.image", self.check(b6, "v6.25.0-beta6.yaml"))
 
     def test_the_trains_in_releases_pass(self):
@@ -245,6 +245,22 @@ class Shape(unittest.TestCase):
         self.assertIn("ycash6.commit", err.getvalue())
         self.assertNotIn("TRAIN_", out.getvalue())
         self.assertIn("SKELETON", out.getvalue())
+
+    def test_pins_exits_non_zero_on_the_beta7_skeleton_and_a_train_without_its_image(self):
+        tmp = tempfile.mkdtemp(prefix="release-train-pins-")
+        self.addCleanup(shutil.rmtree, tmp)
+        path = os.path.join(tmp, "v6.25.0-beta7.yaml")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(self.yugen_text(version="6.25.0-beta7", kogany_tag="v1.9.0-ycash.beta7").replace(IMAGE_LINE, ""))
+        err, out = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            self.assertEqual(rt.main(["pins", path]), 1)
+            self.assertEqual(rt.main(["check", path]), 1)
+            self.assertEqual(rt.main(["pins", os.path.join(HERE, "..", "releases", "v6.25.0-beta7.yaml")]), 1)
+        self.assertIn("missing yugen-bundler.image", err.getvalue())
+        self.assertIn("missing yugen-bundler.image", out.getvalue())
+        self.assertIn("is a skeleton", err.getvalue())
+        self.assertNotIn("TRAIN_", out.getvalue())
 
     def test_the_flat_shape_is_strict(self):
         for bad in ("release:\n version: x\n", "release:\n  version: a\n  version: b\n", "  orphan: x\n",
@@ -374,7 +390,7 @@ class Online(unittest.TestCase):
         text = train_text(version=version, commits=commits, rpcversion=train_rpc, fast_set_id="none")
         text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % (commits["ycash-dd"], version), "")
         return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
-            commits["kogany"], ktag, commits["zakura-common-ycash"], commits["yugen-bundler"])
+            commits["kogany"], ktag, commits["zakura-common-ycash"], commits["yugen-bundler"]) + (IMAGE_LINE if rt.features_line({"release": {"version": version}}) else "")
 
     def test_the_yugen_line_online(self):
         self.assertEqual(self.run_check(self.yugen_fixture(kogany_yed=11)), [])   # as the 6.24 releases shipped
