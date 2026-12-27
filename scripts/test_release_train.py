@@ -62,6 +62,73 @@ def make_repo(path, files, branch="upgrade/vault"):
     return git(path, "rev-parse", "HEAD")
 
 
+def yew_params(use_height, const="PQ_FEATURES_USE_HEIGHT_TESTNET"):
+    """yew core/src/params.rs in its form since yew #110: the use height a const of the file, named in a tuple."""
+    return ("pub const PQ_FALCON_HEIGHT_TESTNET: u64 = 0;\n"
+            "pub const %s: u64 = %s;\n"
+            "pub const PQ_BONSAI_HEIGHT_TESTNET: u64 = 510_400;\n\n"
+            "impl Network {\n"
+            "    pub fn pq_first_use_height(self, feature: PqFeature) -> Option<u64> {\n"
+            "        let (falcon, bonsai, use_height) = match self {\n"
+            "            Network::Mainnet => (PQ_FALCON_HEIGHT_MAINNET, None, 0),\n"
+            "            Network::Testnet => (\n"
+            "                PQ_FALCON_HEIGHT_TESTNET,\n"
+            "                Some(PQ_BONSAI_HEIGHT_TESTNET),\n"
+            "                PQ_FEATURES_USE_HEIGHT_TESTNET,\n"
+            "            ),\n"
+            "            Network::Regtest => return None,\n"
+            "        };\n"
+            "        Some(pq.max(own).max(use_height))\n"
+            "    }\n\n"
+            "    pub fn attestor_set_id(self) -> Option<[u8; 32]> {\n        None\n    }\n}\n") % (
+                const, "{:_}".format(use_height))
+
+
+class YewParams(unittest.TestCase):
+    """features_from_yew: yew's testnet first-use heights, in both forms of pq_first_use_height."""
+
+    def test_the_tuple_form_reads_the_named_const(self):
+        self.assertEqual(rt.features_from_yew(yew_params(543210)), {543210})   # written 543_210
+
+    def test_the_tuple_form_reads_0_as_none(self):
+        self.assertEqual(rt.features_from_yew(yew_params(0)), {None})
+
+    def test_the_tuple_form_reads_a_literal(self):
+        text = yew_params(0).replace("                PQ_FEATURES_USE_HEIGHT_TESTNET,\n", "                537_000,\n")
+        self.assertEqual(rt.features_from_yew(text), {537000})
+
+    def test_the_tuple_form_without_the_const_is_not_found(self):
+        self.assertIsNone(rt.features_from_yew(yew_params(543210, const="PQ_FEATURES_USE_HEIGHT_OTHER")))
+
+    def test_the_tuple_form_without_a_testnet_arm_is_not_found(self):
+        self.assertIsNone(rt.features_from_yew(yew_params(543210).replace("Network::Testnet", "Network::Other")))
+
+    def test_the_tuple_form_without_use_height_is_not_found(self):
+        self.assertIsNone(rt.features_from_yew(yew_params(543210).replace("use_height) =", "floor) =")))
+
+    def test_the_table_form_up_to_yew_110(self):
+        text = ("    pub fn pq_first_use_height(self, feature: PqFeature) -> Option<u64> {\n"
+                "        let [shared, multisig, bonsai] = match self {\n            Network::Mainnet => [None, None, None],\n"
+                "            Network::Testnet => [Some(537_000), Some(537_000), None],\n        };\n")
+        self.assertEqual(rt.features_from_yew(text), {537000, None})
+
+    def test_no_function_is_not_found(self):
+        self.assertIsNone(rt.features_from_yew("pub const PQ_FEATURES_USE_HEIGHT_TESTNET: u64 = 543_210;\n"))
+        self.assertIsNone(rt.features_from_yew(None))
+
+    def test_a_train_names_the_missing_height(self):
+        class Remote:
+            def show(self, commit, path):
+                return "fn other() {}\n"
+        saved = rt.features_from_ycash6, rt.features_from_kogany
+        rt.features_from_ycash6 = rt.features_from_kogany = lambda remote, commit, scratch: (537000, 270400)
+        self.addCleanup(lambda: setattr(rt, "features_from_ycash6", saved[0]) or setattr(rt, "features_from_kogany", saved[1]))
+        train = {"testnet": {"fast-pq-use-height": "537000", "fast-peer-minimum": "270400"},
+                 "ycash6": {"commit": "a"}, "kogany": {"commit": "b"}, "yew": {"commit": "c"}}
+        self.assertEqual(rt.check_features_heights(train, {"ycash6": None, "kogany": None, "yew": Remote()}, None, log=lambda *_: None),
+                         ["yew: no testnet first-use height in pq_first_use_height (%s)" % rt.YEW_PARAMS_SOURCE])
+
+
 class Shape(unittest.TestCase):
     def check(self, text, name="v6.22.0-rc1.yaml"):
         return rt.validate(rt.parse_flat(text, name), name)
@@ -373,11 +440,8 @@ class Online(unittest.TestCase):
                 "Some(Height(%d))" % features[2] if features[2] else "None")}, branch=branch)
         yew = os.path.join(src, "yew")
         os.makedirs(os.path.join(yew, "core", "src"))
-        some = lambda h: "Some(%d)" % h if h else "None"
         with open(os.path.join(yew, rt.YEW_PARAMS_SOURCE), "w", encoding="utf-8") as fh:
-            fh.write("    pub fn pq_first_use_height(self, feature: PqFeature) -> Option<u64> {\n"
-                     "        let [shared, multisig, bonsai] = match self {\n            Network::Mainnet => [None, None, None],\n"
-                     "            Network::Testnet => [%s, %s, %s],\n        };\n" % ((some(features[3]),) * 3))
+            fh.write(yew_params(features[3]))
         git(yew, "add", "-A"); git(yew, "commit", "-q", "-m", "heights")
         commits["yew"] = git(yew, "rev-parse", "HEAD")
         commits["yugen-bundler"] = make_repo(os.path.join(src, "yugen-bundler"), {"README": "b\n"}, branch=branch)

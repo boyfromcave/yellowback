@@ -569,21 +569,44 @@ def features_from_kogany(remote, commit, scratch):
 
 
 def features_from_yew(text):
-    """The testnet's first-use heights in yew's height table (Network::pq_first_use_height): a set of heights
-    (None for unset), one per feature; None when the table is not found."""
-    m = re.search(r"fn pq_first_use_height\b.*?Network::Testnet\s*=>\s*\[([^\]]*)\]", text or "", flags=re.S)
-    if not m:
+    """The testnet's first-use heights in yew's Network::pq_first_use_height: a set of heights (None for unset).
+    Two forms: the table `Network::Testnet => [Some(h), None, ...]`, one per feature (to yew #110), and the tuple
+    `let (.., use_height) = match self { Network::Testnet => (.., PQ_FEATURES_USE_HEIGHT_TESTNET) }` whose
+    use-height element is a literal or a `pub const` of the file, 0 for none. None when neither is found."""
+    text = text or ""
+    fn = re.search(r"fn pq_first_use_height\b(.*?)(?=\n[ \t]*(?:pub(?:\([^)]*\))?\s+)?fn\s|\Z)", text, flags=re.S)
+    if not fn:
         return None
-    out = set()
-    for item in m.group(1).split(","):
-        item = item.strip()
-        if not item:
-            continue
-        h = re.fullmatch(r"Some\(\s*([0-9_]+)\s*\)", item)
-        if item != "None" and not h:
+    body = fn.group(1)
+    m = re.search(r"Network::Testnet\s*=>\s*\[([^\]]*)\]", body)
+    if m:
+        out = set()
+        for item in m.group(1).split(","):
+            item = item.strip()
+            if not item:
+                continue
+            h = re.fullmatch(r"Some\(\s*([0-9_]+)\s*\)", item)
+            if item != "None" and not h:
+                return None
+            out.add(int(h.group(1).replace("_", "")) if h else None)
+        return out
+    names = re.search(r"let\s*\(([^)]*)\)\s*=\s*match\s+self\b", body)
+    row = re.search(r"Network::Testnet\s*=>\s*\(((?:[^()]|\([^()]*\))*)\)", body)
+    if not names or not row:
+        return None
+    names = [n.strip() for n in names.group(1).split(",") if n.strip()]
+    items = [i.strip() for i in re.split(r",(?![^()]*\))", row.group(1)) if i.strip()]
+    if "use_height" not in names or len(items) != len(names):
+        return None
+    item = items[names.index("use_height")]
+    if not re.fullmatch(r"[0-9_]+", item):
+        const = re.fullmatch(r"[A-Z][A-Z0-9_]*", item) and re.findall(
+            r"^pub const %s\s*:\s*u64\s*=\s*([0-9_]+)\s*;" % item, text, flags=re.M)
+        if not const or len(const) != 1:
             return None
-        out.add(int(h.group(1).replace("_", "")) if h else None)
-    return out
+        item = const[0]
+    h = int(item.replace("_", ""))
+    return {h or None}
 
 
 def check_features_heights(train, remotes, scratch, log=print):
@@ -603,7 +626,7 @@ def check_features_heights(train, remotes, scratch, log=print):
                             % (name, floor or "none", net["fast-peer-minimum"]))
     heights = features_from_yew(remotes["yew"].show(train["yew"]["commit"], YEW_PARAMS_SOURCE))
     if heights is None:
-        problems.append("yew: no testnet row in pq_first_use_height (%s)" % YEW_PARAMS_SOURCE)
+        problems.append("yew: no testnet first-use height in pq_first_use_height (%s)" % YEW_PARAMS_SOURCE)
     elif heights != {want_use}:
         problems.append("yew: %s first-use heights %s, the train says %s" % (
             YEW_PARAMS_SOURCE, ", ".join(sorted("none" if h is None else str(h) for h in heights)), net["fast-pq-use-height"]))
