@@ -151,6 +151,7 @@ sample_addresses() {   # CLI-callable -> up to 60 addresses paid in the last 400
 
 compare_index() {   # ADDRESS FILE: the node's address index equals the reference's at the same tip
     local a ok=0 mine theirs
+    [ -s "$1" ] || { echo "    no addresses to compare"; return 1; }
     while read -r a; do
         for call in getaddressbalance getaddressdeltas getaddressutxos; do
             mine=$(ycli "$call" "{\"addresses\":[\"$a\"]}" | jq -cS .)
@@ -171,6 +172,8 @@ leg_ycashd() {   # SEED WORK [insight]
     case "$k0" in old=absent*) refuse "$seed has no Sapling withdraw-only record: not a beta6 directory past 536,224";; esac
     echo "-- step 2: beta7, $STEP blocks, stop, start"
     check "beta7 starts on the beta6 directory without -reindex" ystart "$Y6_NEW" "$work"
+    h=$(ycli getblockcount)
+    check "the seed is past 536,224 (height $h)" [ "${h:-0}" -gt 536224 ]
     h=$(ysync "$STEP") && pass "beta7 synced $STEP blocks (height $h)" || fail "beta7 synced $STEP blocks"
     ystop
     k=$(ykeys "$work")
@@ -198,8 +201,9 @@ leg_ycashd() {   # SEED WORK [insight]
 
 leg_wallet() {   # SEED WORK: step 5
     need Y6_OLD Y6_NEW
-    local seed=$1 work=$2 bal0 bal rec0 rec bonsai addrs made
+    local seed=$1 work=$2 bal0 bal rec0 rec bonsai addrs made log
     copy_seed "$seed" "$work"
+    log=$work/testnet-yb-fast/debug.log
     echo "== wallet on a copy of $seed"
     ystart "$Y6_NEW" "$work" || { fail "beta7 starts"; return; }
     # the key text of pq_bonsai_vectors.json hd-0 (ycash6 src/test/data), network independent
@@ -227,6 +231,7 @@ leg_wallet() {   # SEED WORK: step 5
     bal=$(ycli z_gettotalbalance | jq -cS .)
     check "beta7: the balance unchanged" [ "$bal" = "$bal0" ]
     ystop
+    check "no start asked for -reindex" no_reindex_asked "$log"
 }
 
 leg_fresh_ycashd() {   # SEED WORK: step 6
@@ -244,7 +249,16 @@ leg_fresh_ycashd() {   # SEED WORK: step 6
     ystop
     k=$(ykeys "$work")
     check "only the new key ($k)" test "${k%% *}" = old=absent -a "${k#* }" != new=absent
-    "$Y6_OLD" -datadir="$work" -connect=0 > "$work/beta6.out" 2>&1
+    local pid t
+    "$Y6_OLD" -datadir="$work" -connect=0 > "$work/beta6.out" 2>&1 &
+    pid=$!
+    for t in $(seq 1 120); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+    if kill -0 "$pid" 2>/dev/null; then
+        kill "$pid"; wait "$pid" 2>/dev/null
+        fail "beta6 still runs after 120 s: it did not refuse the directory"
+        return
+    fi
+    wait "$pid" 2>/dev/null
     check "beta6 REFUSES it: $(grep -ao 'has no record of the Sapling withdraw-only height' "$work/beta6.out" "$work/testnet-yb-fast/debug.log" | head -1)" \
         grep -aq 'has no record of the Sapling withdraw-only height' "$work/testnet-yb-fast/debug.log"
 }
@@ -304,6 +318,7 @@ kstate() { find "$KDIR/state/state" -maxdepth 3 -name testnet -type d | head -1;
 
 kcompare_index() {   # ADDRESS FILE
     local a ok=0 mine theirs
+    [ -s "$1" ] || { echo "    no addresses to compare"; return 1; }
     while read -r a; do
         mine=$(kcall getaddressbalance "[{\"addresses\":[\"$a\"]}]" | jq -cS '{balance,received}')
         theirs=$(peer getaddressbalance "[{\"addresses\":[\"$a\"]}]" | jq -cS '{balance,received}')
