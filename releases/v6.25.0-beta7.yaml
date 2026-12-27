@@ -13,7 +13,7 @@ testnet:
   fast-pq-step1-height: 527008    # unchanged since 6.25.0-beta6 (nPQCoinbaseHeight)
   fast-pq-step2-height: 535072    # unchanged (nPQCoinbaseOnlyHeight)
   fast-sapling-nd-height: 536224  # Sapling no-deposit W, unchanged (called withdraw-only up to 6.25.0-beta6)
-  fast-pq-use-height: placeholder # nPQFeaturesUseHeight of testnet-yb-fast, set at the cut (R12: above 536224)
+  fast-pq-use-height: 543210      # nPQFeaturesUseHeight of testnet-yb-fast (R12: above 536224); the lead architect, 2026-12-26
   fast-peer-minimum: 270400       # nPQFeaturesProtocolVersion, asked of peers from the use height
   bundle-height: none
 ycash6:
