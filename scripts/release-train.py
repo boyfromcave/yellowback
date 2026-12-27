@@ -24,8 +24,11 @@ Testnet plan §5.4. One file per release, releases/v<version>.yaml, in the flat 
                   (H_B of the state bundle the release pins); `none` when not set. From 6.25 also
                   fast-pq-step1-height, fast-pq-step2-height, fast-sapling-nd-height (PQ-D29;
                   step 1 < step 2 <= W, a height or `none`; up to 6.25.0-beta6 the last
-                  one is named fast-sapling-wo-height)
-  <component>:    commit (40 hex), and for ycash6 / ycash-dd also tag (v<version> /
+                  one is named fast-sapling-wo-height). After 6.25.0-beta6 also
+                  fast-pq-use-height and fast-peer-minimum (testnet-yb-fast's first-use height of the
+                  post-quantum features and the peer version asked from it; a number or `none`, together)
+  <component>:    commit (40 hex); yugen-bundler after 6.25.0-beta6 also image ([name@]sha256:<64 hex>);
+                  for ycash6 / ycash-dd also tag (v<version> /
                   vault-params/v<version>). Components: every repository of repos.yaml that a release
                   is qualified with (COMPONENTS below); each must be present.
 
@@ -41,6 +44,8 @@ also clones each component (commit graph only, plus the few files read) and chec
     that rpcversion's line against ycash-dd, ycash6, yecwallet-dd and lightwalletd-dd at their
     train commits (the `make spec-check` logic). A Yugen- or PQREADY-line train after 6.25.0-beta6: kogany's copies
     too, ycash-dd at its tag vault-params/v<version> (else its branch tip), and a skipped copy is refused;
+  - after 6.25.0-beta6: fast-pq-use-height and fast-peer-minimum equal what ycash6's and kogany's params tools
+    read at their train commits, and the use height is yew's testnet first-use height (core/src/params.rs);
   - hawkeye's pinned wyec commit (eth/tools/fetch-wyec.sh WYEC_COMMIT) is the train's wyec commit.
 
 `pins` prints TRAIN_<SECTION>_<KEY>=<value> lines (upper case, '-' as '_'), every value validated,
@@ -107,6 +112,16 @@ SECTIONS = {
 PQREADY_STEPS = ("fast-pq-step1-height", "fast-pq-step2-height")
 SAPLING_W_KEY, SAPLING_W_KEY_OLD = "fast-sapling-nd-height", "fast-sapling-wo-height"
 SAPLING_W_KEY_OLD_LAST = "6.25.0-beta6"
+# After 6.25.0-beta6 (6.25.0-beta7's post-quantum features, R12): testnet-yb-fast's first-use height of the features
+# (nPQFeaturesUseHeight; kogany PQ_FEATURES_USE_HEIGHT_FAST; yew pq_first_use_height) and the peer protocol version asked
+# from it (nPQFeaturesProtocolVersion; kogany PQ_FEATURES_PROTOCOL_VERSION_FAST). Each a number or `none`, the minimum
+# only with the height. check --online compares both with the nodes' params tools and yew's height table.
+PQ_FEATURES_KEYS = ("fast-pq-use-height", "fast-peer-minimum")
+# The bundler image, required (the ruling of 2026-12-15: the train names it), from the same release on.
+BUNDLER_IMAGE = re.compile(r"^(?:[a-z0-9][a-z0-9./_-]*(?::[A-Za-z0-9_.-]+)?@)?sha256:[0-9a-f]{64}$")
+YCASH6_PARAMS_TOOL = "qa/yellowback-vault-params.py"
+KOGANY_PARAMS_TOOL, KOGANY_PARAMS_SOURCE = "qa/kogany_vault_params.py", "crates/zakura-chain/src/parameters/ycash.rs"
+YEW_PARAMS_SOURCE = "core/src/params.rs"
 # rpcversion -> the extract_spec.py check of that line (scripts/extract_spec.py THE ... LINE).
 SPEC_MODE = {5: "--check-upgrade", 6: "--check-in-term", 7: "--check-quantum", 8: "--check-fees", 9: "--check-prefix", 10: "--check-beta3", 11: "--check-beta4"}
 # Where each spec repository keeps what extract_spec.py reads, and its override variable.
@@ -181,11 +196,19 @@ def pqready_testnet(version):
     return PQREADY_STEPS + (SAPLING_W_KEY_OLD if old else SAPLING_W_KEY,)
 
 
+def features_line(train):
+    """True for a train after 6.25.0-beta6 (the post-quantum features' testnet keys, the required bundler image)."""
+    v = (train.get("release") or {}).get("version") or ""
+    return pqready_line(train) and version_order(v) > version_order(SAPLING_W_KEY_OLD_LAST)
+
+
 def sections(train):
-    """The fixed sections and their keys for this train: the testnet section gains pqready_testnet() from 6.25."""
+    """The fixed sections and their keys for this train: the testnet section gains pqready_testnet() from 6.25,
+    and PQ_FEATURES_KEYS after 6.25.0-beta6."""
     if not pqready_line(train):
         return SECTIONS
-    return dict(SECTIONS, testnet=SECTIONS["testnet"] + pqready_testnet(train["release"]["version"]))
+    extra = PQ_FEATURES_KEYS if features_line(train) else ()
+    return dict(SECTIONS, testnet=SECTIONS["testnet"] + pqready_testnet(train["release"]["version"]) + extra)
 
 
 def components(train):
@@ -262,8 +285,12 @@ def validate(train, filename=None):
             problems.append("missing component %s" % name)
             continue
         want = {"commit", "tag"} if name in TAGGED or name in YUGEN_TAGGED else {"commit"}
+        if name == "yugen-bundler" and features_line(train):
+            want = want | {"image"}   # required after 6.25.0-beta6 (the ruling of 2026-12-15)
         for key in sorted(want - set(got)):
             problems.append("missing %s.%s" % (name, key))
+        if "image" in want and got.get("image") is not None and not BUNDLER_IMAGE.match(got["image"]):
+            problems.append("yugen-bundler.image is not an image with a sha256 digest: %r" % got["image"])
         for key in sorted(set(got) - want):
             problems.append("unknown field %s.%s" % (name, key))
         if got.get("commit") is not None and not HEX40.match(got["commit"]):
@@ -304,6 +331,13 @@ def validate(train, filename=None):
                 problems.append("testnet.fast-pq-step1-height %s is not below testnet.fast-pq-step2-height %s" % (s1, s2))
             if s2 not in ("none", None) and w not in ("none", None) and not int(s2) <= int(w):
                 problems.append("testnet.fast-pq-step2-height %s is above testnet.%s %s" % (s2, keys[2], w))
+    if features_line(train):
+        use, floor = (net[k] for k in PQ_FEATURES_KEYS)
+        for key in PQ_FEATURES_KEYS:
+            if net[key] not in ("none", None) and not HEIGHT.match(net[key]):
+                problems.append("testnet.%s is not a number or none: %r" % (key, net[key]))
+        if (use == "none") != (floor == "none") and None not in (use, floor):
+            problems.append("testnet.fast-pq-use-height and testnet.fast-peer-minimum are set together or not at all")
     for key in ("fast-set-id", "slow-set-id"):
         if net[key] not in ("none", None) and not (HEX64.match(net[key]) and set(net[key]) != {"0"}):
             problems.append("testnet.%s is not a 64-hex set id or none: %r" % (key, net[key]))
@@ -498,6 +532,87 @@ def check_copies_yugen(train, remotes, ws, scratch, log):
     return []
 
 
+def features_from_ycash6(remote, commit, scratch):
+    """(first-use height, peer minimum) of testnet-yb-fast by ycash6's params tool at COMMIT; None for unset."""
+    tool = remote.show(commit, YCASH6_PARAMS_TOOL)
+    if tool is None:
+        raise TrainError("ycash6: no %s at %s" % (YCASH6_PARAMS_TOOL, commit[:12]))
+    path = os.path.join(scratch, "ycash6-params-tool.py")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(tool)
+    proc = subprocess.run([sys.executable, "-I", path, "extract", "--git-ref", commit, "--git-dir", remote.dir],
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise TrainError("ycash6: %s extract failed: %s" % (YCASH6_PARAMS_TOOL, proc.stderr.strip()[-400:]))
+    fast = json.loads(proc.stdout).get("test", {}).get("fast", {})
+    use, version = fast.get("pq_features_use_height") or None, fast.get("pq_features_protocol_version") or None
+    return use, version if use else None
+
+
+def features_from_kogany(remote, commit, scratch):
+    """The same of kogany, by its params tool's reader (pq_features_from_source) on its ycash.rs at COMMIT."""
+    tool, source = remote.show(commit, KOGANY_PARAMS_TOOL), remote.show(commit, KOGANY_PARAMS_SOURCE)
+    if tool is None or source is None:
+        raise TrainError("kogany: no %s or %s at %s" % (KOGANY_PARAMS_TOOL, KOGANY_PARAMS_SOURCE, commit[:12]))
+    path = os.path.join(scratch, "kogany-params-tool.py")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(tool)
+    code = ("import importlib.util,json,sys\ns=importlib.util.spec_from_file_location('k',sys.argv[1])\n"
+            "m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\n"
+            "print(json.dumps(m.pq_features_from_source(sys.stdin.read())))\n")
+    proc = subprocess.run([sys.executable, "-I", "-c", code, path], input=source, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise TrainError("kogany: %s failed on %s: %s" % (KOGANY_PARAMS_TOOL, KOGANY_PARAMS_SOURCE, proc.stderr.strip()[-400:]))
+    values = json.loads(proc.stdout)
+    use, version = values.get("PQ_FEATURES_USE_HEIGHT_FAST"), values.get("PQ_FEATURES_PROTOCOL_VERSION_FAST")
+    return use, version if use else None
+
+
+def features_from_yew(text):
+    """The testnet's first-use heights in yew's height table (Network::pq_first_use_height): a set of heights
+    (None for unset), one per feature; None when the table is not found."""
+    m = re.search(r"fn pq_first_use_height\b.*?Network::Testnet\s*=>\s*\[([^\]]*)\]", text or "", flags=re.S)
+    if not m:
+        return None
+    out = set()
+    for item in m.group(1).split(","):
+        item = item.strip()
+        if not item:
+            continue
+        h = re.fullmatch(r"Some\(\s*([0-9_]+)\s*\)", item)
+        if item != "None" and not h:
+            return None
+        out.add(int(h.group(1).replace("_", "")) if h else None)
+    return out
+
+
+def check_features_heights(train, remotes, scratch, log=print):
+    """After 6.25.0-beta6: the train's fast-pq-use-height and fast-peer-minimum against ycash6's and kogany's
+    params tools and yew's height table at the train's commits."""
+    net = train["testnet"]
+    want_use = None if net["fast-pq-use-height"] == "none" else int(net["fast-pq-use-height"])
+    want_min = None if net["fast-peer-minimum"] == "none" else int(net["fast-peer-minimum"])
+    problems = []
+    for name, read in (("ycash6", features_from_ycash6), ("kogany", features_from_kogany)):
+        use, floor = read(remotes[name], train[name]["commit"], scratch)
+        if use != want_use:
+            problems.append("%s: compiles testnet-yb-fast's first-use height %s, the train says %s"
+                            % (name, use or "none", net["fast-pq-use-height"]))
+        if floor != want_min:
+            problems.append("%s: compiles testnet-yb-fast's peer minimum %s, the train says %s"
+                            % (name, floor or "none", net["fast-peer-minimum"]))
+    heights = features_from_yew(remotes["yew"].show(train["yew"]["commit"], YEW_PARAMS_SOURCE))
+    if heights is None:
+        problems.append("yew: no testnet row in pq_first_use_height (%s)" % YEW_PARAMS_SOURCE)
+    elif heights != {want_use}:
+        problems.append("yew: %s first-use heights %s, the train says %s" % (
+            YEW_PARAMS_SOURCE, ", ".join(sorted("none" if h is None else str(h) for h in heights)), net["fast-pq-use-height"]))
+    if not problems:
+        log("ok   testnet-yb-fast first-use height %s, peer minimum %s (ycash6, kogany, yew)"
+            % (net["fast-pq-use-height"], net["fast-peer-minimum"]))
+    return problems
+
+
 def check_online_yugen(train, scratch, log=print):
     """The Yugen line: each commit on its repository's upgrade/yugen (upgrade/pqready from 6.25, line_branch; where there is one) or repos.yaml's
     branch or release/*; ycash6's and kogany's tags; the RPC version constants of ycash6 and kogany and
@@ -555,6 +670,10 @@ def check_online_yugen(train, scratch, log=print):
     if not ws.on_branch(train["release"]["workspace"]):
         return ["workspace: %s is not on %s" % (train["release"]["workspace"], " or ".join(ws.extra + ["upgrade/vault"]))]
     log("ok   rpcversion %d (ycash6, kogany, ycash6's contract), crate-fork revs, wyec pin" % rpc)
+    if features_line(train):
+        problems = check_features_heights(train, remotes, scratch, log)
+        if problems:
+            return problems
     if version_order(train["release"]["version"]) <= version_order(YUGEN_SPEC_FREE_LAST):
         log("note contract and spec copies not compared: a train up to %s" % YUGEN_SPEC_FREE_LAST)
         return problems

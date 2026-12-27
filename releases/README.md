@@ -67,6 +67,14 @@ that version has the last key under its old name, `fast-sapling-wo-height`, and 
 height never appears without the earlier ones. The online check does not compare them with the nodes'
 compiled parameters.
 
+**After 6.25.0-beta6** (`releases/v6.25.0-beta7.yaml`, rpcversion 15) `testnet:` carries two more required keys:
+`fast-pq-use-height`, testnet-yb-fast's first-use height of the post-quantum features (`nPQFeaturesUseHeight`), and
+`fast-peer-minimum`, the peer protocol version asked from it (`nPQFeaturesProtocolVersion`); each a number or `none`,
+set together. `check --online` compares both with what ycash6's `qa/yellowback-vault-params.py extract` and kogany's
+`qa/kogany_vault_params.py` read at the train's commits, and the use height with yew's testnet row in
+`core/src/params.rs` (`pq_first_use_height`); a difference is refused. `yugen-bundler` must name `image:`, the bundler
+image as `[name@]sha256:<64 hex>`.
+
 A train may be written ahead as a **skeleton**: any value but
 `release.version` and the tags may be the literal `placeholder` (`releases/v6.22.0-beta3.yaml` is
 one). The check passes a skeleton's shape and does not go online; `pins`, and so the qualification,

@@ -16,6 +16,8 @@ rt = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rt)
 
 ATT = "ab" * 32
+IMAGE = "ghcr.io/x/yugen-bundler@sha256:" + "cd" * 32
+IMAGE_LINE = "  image: %s\n" % IMAGE
 
 
 def train_text(version="6.22.0-rc1", commits=None, extra="", rpcversion=8, **net):
@@ -25,6 +27,8 @@ def train_text(version="6.22.0-rc1", commits=None, extra="", rpcversion=8, **net
     if int(version.split(".")[1]) >= rt.PQREADY_MINOR:   # the PQREADY line's fast-testnet heights (PQ-D29)
         values.update({"fast-pq-step1-height": "525856", "fast-pq-step2-height": "533920",
                        rt.pqready_testnet(version)[2]: "535072"})
+        if rt.features_line({"release": {"version": version}}):   # after 6.25.0-beta6: the post-quantum features
+            values.update({"fast-pq-use-height": "537000", "fast-peer-minimum": "270400"})
     values.update({k.replace("_", "-"): v for k, v in net.items()})
     out = ["# a release train", "release:", "  version: %s" % version, "  rpcversion: %d" % rpcversion,
            "  workspace: %s" % commits.get("workspace", "1" * 40), "testnet:"]
@@ -103,7 +107,7 @@ class Shape(unittest.TestCase):
         text = train_text(version=version, rpcversion=13, **net)
         text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % ("2" * 40, version), "")
         return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
-            "3" * 40, kogany_tag, "4" * 40, "5" * 40)
+            "3" * 40, kogany_tag, "4" * 40, "5" * 40) + (IMAGE_LINE if rt.features_line({"release": {"version": version}}) else "")
 
     def test_the_yugen_line(self):
         name = "v6.24.0-beta6.yaml"
@@ -185,6 +189,35 @@ class Shape(unittest.TestCase):
         alone = text("6.25.0-beta7").replace("fast-pq-step2-height: 533920", "fast-pq-step2-height: none")
         self.assertIn("testnet.%s without testnet.fast-pq-step2-height" % new, self.check(alone, "v6.25.0-beta7.yaml"))
 
+    def test_the_beta7_testnet_keys_and_bundler_image(self):
+        name = "v6.25.0-beta7.yaml"
+        b7 = lambda **net: self.yugen_text(version="6.25.0-beta7", kogany_tag="v1.9.0-ycash.beta7", **net)
+        self.assertEqual(self.check(b7(), name), [])
+        self.assertIn("TRAIN_TESTNET_FAST_PQ_USE_HEIGHT=537000", rt.pins(rt.parse_flat(b7(), "x")))
+        for key in rt.PQ_FEATURES_KEYS:   # required after 6.25.0-beta6, unknown up to it
+            text = "\n".join(l for l in b7().split("\n") if not l.startswith("  %s:" % key)) + "\n"
+            self.assertIn("missing testnet.%s" % key, self.check(text, name))
+            older = self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6").replace(
+                "testnet:\n", "testnet:\n  %s: 537000\n" % key)
+            self.assertIn("unknown field testnet.%s" % key, self.check(older, "v6.25.0-beta6.yaml"))
+        self.assertEqual(self.check(b7(fast_pq_use_height="none", fast_peer_minimum="none"), name), [])
+        self.assertIn("testnet.fast-pq-use-height and testnet.fast-peer-minimum are set together or not at all",
+                      self.check(b7(fast_peer_minimum="none"), name))
+        self.assertIn("testnet.fast-peer-minimum is not a number or none: 'x'", self.check(b7(fast_peer_minimum="x"), name))
+        self.assertIn("TRAIN_YUGEN_BUNDLER_IMAGE=" + IMAGE, rt.pins(rt.parse_flat(b7(), "x")))
+        self.assertIn("missing yugen-bundler.image", self.check(b7().replace(IMAGE_LINE, ""), name))
+        self.assertIn("yugen-bundler.image is not an image with a sha256 digest: 'latest'",
+                      self.check(b7().replace(IMAGE, "latest"), name))
+        self.assertEqual(self.check(b7().replace(IMAGE, "sha256:" + "cd" * 32), name), [])
+        b6 = self.yugen_text(version="6.25.0-beta6", kogany_tag="v1.9.0-ycash.beta6") + IMAGE_LINE
+        self.assertIn("unknown field yugen-bundler.image", self.check(b6, "v6.25.0-beta6.yaml"))
+
+    def test_the_trains_in_releases_pass(self):
+        for f in ("v6.25.0-beta6.yaml", "v6.25.0-beta7.yaml"):
+            path = os.path.join(HERE, "..", "releases", f)
+            with open(path, encoding="utf-8") as fh:
+                self.assertEqual(rt.validate(rt.parse_flat(fh.read(), f), path), [], f)
+
     def test_a_skeleton_passes_its_shape_and_lists_its_placeholders(self):
         text = train_text(version="6.22.0-beta3").replace("  rpcversion: 8", "  rpcversion: placeholder")
         text = text.replace("  commit: " + "2" * 40, "  commit: placeholder")
@@ -212,6 +245,22 @@ class Shape(unittest.TestCase):
         self.assertIn("ycash6.commit", err.getvalue())
         self.assertNotIn("TRAIN_", out.getvalue())
         self.assertIn("SKELETON", out.getvalue())
+
+    def test_pins_exits_non_zero_on_the_beta7_skeleton_and_a_train_without_its_image(self):
+        tmp = tempfile.mkdtemp(prefix="release-train-pins-")
+        self.addCleanup(shutil.rmtree, tmp)
+        path = os.path.join(tmp, "v6.25.0-beta7.yaml")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(self.yugen_text(version="6.25.0-beta7", kogany_tag="v1.9.0-ycash.beta7").replace(IMAGE_LINE, ""))
+        err, out = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            self.assertEqual(rt.main(["pins", path]), 1)
+            self.assertEqual(rt.main(["check", path]), 1)
+            self.assertEqual(rt.main(["pins", os.path.join(HERE, "..", "releases", "v6.25.0-beta7.yaml")]), 1)
+        self.assertIn("missing yugen-bundler.image", err.getvalue())
+        self.assertIn("missing yugen-bundler.image", out.getvalue())
+        self.assertIn("is a skeleton", err.getvalue())
+        self.assertNotIn("TRAIN_", out.getvalue())
 
     def test_the_flat_shape_is_strict(self):
         for bad in ("release:\n version: x\n", "release:\n  version: a\n  version: b\n", "  orphan: x\n",
@@ -277,7 +326,8 @@ class Online(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(trees["EXTRACT_SPEC_WALLET_DIR"], "docs", "yellowback-rpc-contract.json")))
         self.assertTrue(os.path.isfile(os.path.join(ws, "scripts", "extract_spec.py")))
 
-    def yugen_fixture(self, rpc=13, fork_rev=None, version="6.24.0-beta6", branch="upgrade/yugen", ktag="v1.8.0-ycash.beta6", train_rpc=13, **at):
+    def yugen_fixture(self, rpc=13, fork_rev=None, version="6.24.0-beta6", branch="upgrade/yugen", ktag="v1.8.0-ycash.beta6", train_rpc=13,
+                      features=(537000, 270400, 537000, 537000), **at):
         """The Yugen line's extra components: ycash6/kogany on upgrade/yugen, the bundler by YUGEN_URLS. `at` puts one
         place at another rpcversion than `rpc`: kogany_yugen, kogany_yed, kogany_doc, dd, wallet, lwd."""
         src = os.path.join(self.tmp, "src")
@@ -291,7 +341,10 @@ class Online(unittest.TestCase):
         for rel, text in {"src/rpc/yellowback.cpp": "static const int YELLOWBACK_RPC_VERSION = %d;\n" % rpc,
                           "src/rpc/yugen.cpp": "static const int YUGEN_RPC_VERSION = %d;\n" % rpc,
                           "doc/yellowback-rpc-contract.json": '{"rpcversion": %d}\n' % rpc,
-                          "Cargo.toml": cargo("boyfromcave/librustzcash6", fork_rev or commits["librustzcash6"])}.items():
+                          "Cargo.toml": cargo("boyfromcave/librustzcash6", fork_rev or commits["librustzcash6"]),
+                          # ycash6's params tool: prints the extractor's testnet-yb-fast features (0: unset)
+                          rt.YCASH6_PARAMS_TOOL: "import json\nprint(json.dumps({'test': {'fast': {'pq_features_use_height': %d, "
+                                                 "'pq_features_protocol_version': %d}}}))\n" % (features[0], features[1])}.items():
             os.makedirs(os.path.dirname(os.path.join(ycash6, rel)) or ycash6, exist_ok=True)
             with open(os.path.join(ycash6, rel), "w", encoding="utf-8") as fh:
                 fh.write(text)
@@ -313,7 +366,20 @@ class Online(unittest.TestCase):
             "crates/kogany-rpc/src/yugen.rs": "pub const YUGEN_RPC_VERSION: i64 = %d;\n" % at.get("kogany_yugen", rpc),
             "crates/kogany-rpc/src/yed/mod.rs": "pub const YED_RPC_VERSION: i64 = %d;\n" % at.get("kogany_yed", rpc),
             "doc/yellowback-rpc-contract.json": '{"rpcversion": %d}\n' % at.get("kogany_doc", rpc),
-            "Cargo.toml": cargo("boyfromcave/zakura-common-ycash", commits["zakura-common-ycash"])}, branch=branch)
+            "Cargo.toml": cargo("boyfromcave/zakura-common-ycash", commits["zakura-common-ycash"]),
+            rt.KOGANY_PARAMS_TOOL: "import re\ndef pq_features_from_source(t):\n    h = re.search(r'USE_HEIGHT_FAST: Option<Height> = (?:None|Some\\(Height\\((\\d+)\\)\\))', t).group(1)\n"
+                                   "    return {'PQ_FEATURES_USE_HEIGHT_FAST': int(h) if h else None, 'PQ_FEATURES_PROTOCOL_VERSION_FAST': 270400}\n",
+            rt.KOGANY_PARAMS_SOURCE: "pub const PQ_FEATURES_USE_HEIGHT_FAST: Option<Height> = %s;\n" % (
+                "Some(Height(%d))" % features[2] if features[2] else "None")}, branch=branch)
+        yew = os.path.join(src, "yew")
+        os.makedirs(os.path.join(yew, "core", "src"))
+        some = lambda h: "Some(%d)" % h if h else "None"
+        with open(os.path.join(yew, rt.YEW_PARAMS_SOURCE), "w", encoding="utf-8") as fh:
+            fh.write("    pub fn pq_first_use_height(self, feature: PqFeature) -> Option<u64> {\n"
+                     "        let [shared, multisig, bonsai] = match self {\n            Network::Mainnet => [None, None, None],\n"
+                     "            Network::Testnet => [%s, %s, %s],\n        };\n" % ((some(features[3]),) * 3))
+        git(yew, "add", "-A"); git(yew, "commit", "-q", "-m", "heights")
+        commits["yew"] = git(yew, "rev-parse", "HEAD")
         commits["yugen-bundler"] = make_repo(os.path.join(src, "yugen-bundler"), {"README": "b\n"}, branch=branch)
         with open(rt.REPOS_FILE, "a", encoding="utf-8") as fh:
             for name in ("kogany", "zakura-common-ycash"):
@@ -324,7 +390,7 @@ class Online(unittest.TestCase):
         text = train_text(version=version, commits=commits, rpcversion=train_rpc, fast_set_id="none")
         text = text.replace("ycash-dd:\n  commit: %s\n  tag: vault-params/v%s\n" % (commits["ycash-dd"], version), "")
         return text + "kogany:\n  commit: %s\n  tag: %s\nzakura-common-ycash:\n  commit: %s\nyugen-bundler:\n  commit: %s\n" % (
-            commits["kogany"], ktag, commits["zakura-common-ycash"], commits["yugen-bundler"])
+            commits["kogany"], ktag, commits["zakura-common-ycash"], commits["yugen-bundler"]) + (IMAGE_LINE if rt.features_line({"release": {"version": version}}) else "")
 
     def test_the_yugen_line_online(self):
         self.assertEqual(self.run_check(self.yugen_fixture(kogany_yed=11)), [])   # as the 6.24 releases shipped
@@ -359,6 +425,27 @@ class Online(unittest.TestCase):
         self.assertEqual(sorted(trees), ["EXTRACT_SPEC_KOGANY_DIR", "EXTRACT_SPEC_LWD_DIR", "EXTRACT_SPEC_NODE6_DIR",
                                          "EXTRACT_SPEC_NODE_DIR", "EXTRACT_SPEC_WALLET_DIR"])
         self.assertTrue(os.path.isdir(os.path.join(trees["EXTRACT_SPEC_KOGANY_DIR"], "crates", "kogany-rpc")))
+
+    def test_a_train_whose_use_height_differs_from_ycash6_is_refused(self):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(features=(537016, 270400, 537000, 537000))),
+                         ["ycash6: compiles testnet-yb-fast's first-use height 537016, the train says 537000"])
+
+    def test_a_train_whose_use_height_kogany_lacks_is_refused(self):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(features=(537000, 270400, 0, 537000))),
+                         ["kogany: compiles testnet-yb-fast's first-use height none, the train says 537000",
+                          "kogany: compiles testnet-yb-fast's peer minimum none, the train says 270400"])
+
+    def test_a_train_whose_use_height_differs_from_yew_is_refused(self):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(features=(537000, 270400, 537000, 0))),
+                         ["yew: core/src/params.rs first-use heights none, the train says 537000"])
+
+    def test_a_train_whose_peer_minimum_differs_is_refused(self):
+        self.compared()
+        self.assertEqual(self.run_check(self.beta7(features=(537000, 270300, 537000, 537000))),
+                         ["ycash6: compiles testnet-yb-fast's peer minimum 270300, the train says 270400"])
 
     def test_a_train_at_15_refuses_nodes_at_14(self):
         self.compared()
