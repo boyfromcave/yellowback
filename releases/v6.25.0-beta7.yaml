@@ -20,31 +20,31 @@ testnet:
   fast-peer-minimum: 270400       # nPQFeaturesProtocolVersion, asked of peers from the use height
   bundle-height: none
 ycash6:
-  commit: placeholder             # upgrade/pqready after ycash6 #304 (batch 4, carries the release prep #302) and then #305 merge: the commit the tag is put on
+  commit: placeholder             # upgrade/pqready after the last beta7 merges and the docs #307 (today 00b6c3fb1, after #304 and #305): the commit the tag is put on
   tag: v6.25.0-beta7
 librustzcash6:
-  commit: 97476c8f4190bcf6ef394548d540b27a54d58fe7  # ycash6's Cargo.toml [patch.crates-io] rev, unchanged since 6.25.0-beta6: the same at upgrade/pqready 2656988c4 and at the heads of #302, #304 and #305; confirm at ycash6.commit
+  commit: 97476c8f4190bcf6ef394548d540b27a54d58fe7  # ycash6's Cargo.toml [patch.crates-io] rev, unchanged since 6.25.0-beta6: the same at upgrade/pqready 00b6c3fb1 (after #304 and #305); confirm at ycash6.commit
 lightwalletd-dd:
   commit: 0ae6a6a0347948584576d8d2da9481f1669d6f9e  # upgrade/pqready (#36); contract copy at rpcversion 15; no beta7 pull request open
 yecwallet-dd:
   commit: placeholder             # upgrade/pqready after yecwallet-dd #51 merges (release prep, bundles the ycashd of ycash6.commit; needs ycash6.commit first)
 yew:
-  commit: placeholder             # upgrade/pqready after yew #114 and #115 merge; kogany's release builds yewd from this commit (kogany #130)
+  commit: placeholder             # upgrade/pqready after the last beta7 merges and #118 (today 49f485b39, after #114 and #115; #108 open); kogany's release builds yewd from this commit (kogany #130)
 yolo:
   commit: d5c44680cbf482bc9a7b2a69f65110952d18275c  # upgrade/pqready (#35); no beta7 pull request open
 chain-viz:
   commit: 703c1ed3345b06bb4583a7e2c7b1823911f70599  # upgrade/pqready (#22: rpcversion 15, pqfeatures); no pull request open
 x402-ycash:
-  commit: b6c0211daf1137093b80067650cd9015c3007568  # upgrade/pqready (#42); no beta7 pull request open
+  commit: 5184bdfef4c5286ada507737463b94c089b93ff8  # upgrade/pqready (#43); no beta7 pull request open
 hawkeye:
   commit: cef190351a4e81c65215a973013dea601d292668  # upgrade/vault (#52, CI only since 6.25.0-beta6)
 wyec:
   commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5  # hawkeye's pin at hawkeye.commit (eth/tools/fetch-wyec.sh WYEC_COMMIT, confirmed)
 kogany:
-  commit: placeholder             # upgrade/pqready after kogany #129 (batch 2, carries the release prep #127) merges, with the yewd binaries change (#130) if it is in the release: the commit the tag is put on
+  commit: placeholder             # upgrade/pqready after kogany #131 merges (today 559d27789, carrying #129 with the release prep #127, and #130): the commit the tag is put on
   tag: v1.9.0-ycash.beta7
 zakura-common-ycash:
-  commit: placeholder             # kogany's [patch.crates-io] rev at kogany.commit. Today kogany (upgrade/pqready 7acaf5a1b and #129's head) pins a79ebb127a, which is on b7/ms-eval only; upgrade/pqready holds the same tree as 621dd2bd45 (#24). The check takes only a commit on upgrade/pqready, so kogany re-pins before its tag
+  commit: 621dd2bd4503ee434da41be5ff0f3ade068222fd  # kogany's [patch.crates-io] rev at upgrade/pqready 559d27789 (on upgrade/pqready, #24); #131 does not touch Cargo.toml; confirm at kogany.commit
 yugen-bundler:
   commit: placeholder             # the source commit of the bundler image deployed with the beta7 nodes (ycash-ops); upgrade/yugen is at 31217c5107 today, with #10 open
   image: placeholder              # that image, name@sha256:<digest>, from the ycash-ops deployment
