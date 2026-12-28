@@ -39,8 +39,8 @@ hawkeye:
 wyec:
   commit: e9ea41aa185c348c4f6c72085b18bff8eda49bb5  # hawkeye's pin at hawkeye.commit (eth/tools/fetch-wyec.sh WYEC_COMMIT, confirmed)
 kogany:
-  commit: c25f8ea10ae76c9a6116003b3a235e90f02e1004  # upgrade/pqready after #131 and #132 (release notes): the commit the tag is put on
-  tag: v1.9.0-ycash.beta7
+  commit: 7252eabbd63d8084bce75ed6bd6412be0949a805  # upgrade/pqready after #133 (block announcements) and #134 (notes): the commit the point-release tag is put on
+  tag: v1.9.0-ycash.beta7.1  # the koganyd point release (2026-12-28); v1.9.0-ycash.beta7 was c25f8ea10ae76c9a6116003b3a235e90f02e1004
 zakura-common-ycash:
   commit: 621dd2bd4503ee434da41be5ff0f3ade068222fd  # kogany's [patch.crates-io] rev at upgrade/pqready 559d27789 (on upgrade/pqready, #24); #131 does not touch Cargo.toml; confirmed at kogany.commit
 yugen-bundler:
