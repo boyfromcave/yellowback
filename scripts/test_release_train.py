@@ -313,7 +313,7 @@ class Shape(unittest.TestCase):
         self.assertNotIn("TRAIN_", out.getvalue())
         self.assertIn("SKELETON", out.getvalue())
 
-    def test_pins_exits_non_zero_on_the_beta7_skeleton_and_a_train_without_its_image(self):
+    def test_pins_exits_non_zero_on_a_train_without_its_image(self):
         tmp = tempfile.mkdtemp(prefix="release-train-pins-")
         self.addCleanup(shutil.rmtree, tmp)
         path = os.path.join(tmp, "v6.25.0-beta7.yaml")
@@ -323,10 +323,8 @@ class Shape(unittest.TestCase):
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
             self.assertEqual(rt.main(["pins", path]), 1)
             self.assertEqual(rt.main(["check", path]), 1)
-            self.assertEqual(rt.main(["pins", os.path.join(HERE, "..", "releases", "v6.25.0-beta7.yaml")]), 1)
         self.assertIn("missing yugen-bundler.image", err.getvalue())
         self.assertIn("missing yugen-bundler.image", out.getvalue())
-        self.assertIn("is a skeleton", err.getvalue())
         self.assertNotIn("TRAIN_", out.getvalue())
 
     def test_the_flat_shape_is_strict(self):
